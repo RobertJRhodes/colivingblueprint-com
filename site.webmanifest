@@ -1,0 +1,16 @@
+{
+  "name": "The Coliving Investment Blueprint",
+  "short_name": "Coliving Blueprint",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10100f",
+  "theme_color": "#10100f",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
