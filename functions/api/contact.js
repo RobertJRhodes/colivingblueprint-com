@@ -38,18 +38,22 @@ const allowedOrigin = (request) => {
 };
 
 const validateTurnstile = async (token, request, secret) => {
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      secret,
-      response: token,
-      remoteip: request.headers.get('CF-Connecting-IP') || undefined,
-      idempotency_key: crypto.randomUUID(),
-    }),
-  });
-  if (!response.ok) return { success: false };
-  return response.json();
+  try {
+    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        secret,
+        response: token,
+        remoteip: request.headers.get('CF-Connecting-IP') || undefined,
+        idempotency_key: crypto.randomUUID(),
+      }),
+    });
+    if (!response.ok) return { success: false };
+    return response.json();
+  } catch {
+    return { success: false };
+  }
 };
 
 export const onRequestGet = async ({ env }) => {
@@ -72,8 +76,14 @@ export const onRequestPost = async ({ request, env }) => {
 
   let body;
   try {
-    body = await request.json();
+    const rawBody = await request.text();
+    if (rawBody.length > 12000) return json({ ok: false, message: 'Message is too large.' }, 413);
+    body = JSON.parse(rawBody);
   } catch {
+    return json({ ok: false, message: 'The form data could not be read.' }, 400);
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return json({ ok: false, message: 'The form data could not be read.' }, 400);
   }
 
@@ -103,11 +113,12 @@ export const onRequestPost = async ({ request, env }) => {
 
   if (env.CONTACT_TEST_MODE === 'true') return json({ ok: true, testMode: true });
 
-  const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-  const apiToken = env.CLOUDFLARE_EMAIL_API_TOKEN;
-  const to = env.CONTACT_TO || 'info@colivingblueprint.com';
-  const from = env.CONTACT_FROM || 'website@colivingblueprint.com';
-  if (!accountId || !apiToken) return json({ ok: false, message: 'Message delivery is not configured.' }, 503);
+  const apiKey = env.RESEND_API_KEY;
+  const to = cleanSingleLine(env.CONTACT_TO || 'info@colivingblueprint.com', 254).toLowerCase();
+  const from = cleanSingleLine(env.CONTACT_FROM || 'website@colivingblueprint.com', 254).toLowerCase();
+  if (!apiKey || !validEmail(to) || !validEmail(from)) {
+    return json({ ok: false, message: 'Message delivery is not configured.' }, 503);
+  }
 
   const text = [
     'New website contact message',
@@ -119,25 +130,31 @@ export const onRequestPost = async ({ request, env }) => {
     message,
   ].join('\n');
 
-  const emailResponse = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/email/sending/send`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      to,
-      from: { email: from, name: 'Coliving Blueprint Website' },
-      replyTo: { email, name },
-      subject: `[Website Contact] ${subject}`,
-      text,
-      html: `<h1>New website contact message</h1><p><strong>Name:</strong> ${escapeHtml(name)}<br><strong>Email:</strong> ${escapeHtml(email)}<br><strong>Subject:</strong> ${escapeHtml(subject)}</p><p>${escapeHtml(message).replace(/\n/g, '<br>')}</p>`,
-    }),
-  });
+  let emailResponse;
+  try {
+    emailResponse = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: `Coliving Blueprint Website <${from}>`,
+        to: [to],
+        reply_to: email,
+        subject: `[Website Contact] ${subject}`,
+        text,
+        html: `<h1>New website contact message</h1><p><strong>Name:</strong> ${escapeHtml(name)}<br><strong>Email:</strong> ${escapeHtml(email)}<br><strong>Subject:</strong> ${escapeHtml(subject)}</p><p>${escapeHtml(message).replace(/\n/g, '<br>')}</p>`,
+      }),
+    });
+  } catch (error) {
+    console.error('Contact email delivery request failed', error?.name || 'NetworkError');
+    return json({ ok: false, message: 'Message delivery failed.' }, 502);
+  }
 
   const emailResult = await emailResponse.json().catch(() => null);
-  if (!emailResponse.ok || !emailResult?.success) {
-    console.error('Contact email delivery failed', emailResponse.status, emailResult?.errors || []);
+  if (!emailResponse.ok || typeof emailResult?.id !== 'string') {
+    console.error('Contact email delivery failed', emailResponse.status, emailResult?.name || 'ProviderError');
     return json({ ok: false, message: 'Message delivery failed.' }, 502);
   }
 

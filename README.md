@@ -76,24 +76,23 @@ Then open [http://localhost:8788](http://localhost:8788). The included test conf
 
 ## Contact form configuration
 
-The browser sends contact submissions to `/api/contact`. The Cloudflare Pages Function validates the request and Turnstile token before sending through Cloudflare Email Service. Secrets are read only from the server-side Pages environment and are never included in frontend code.
+The browser sends contact submissions to `/api/contact`. The Cloudflare Pages Function validates the request and Turnstile token before sending through the Resend API. Secrets are read only from the server-side Pages environment and are never included in frontend code.
 
 Before enabling production delivery:
 
-1. In Cloudflare, open **Compute → Email Service → Email Sending** and onboard `colivingblueprint.com`.
-2. Confirm the sender address selected for `CONTACT_FROM` is allowed by Email Service.
-3. Confirm `info@colivingblueprint.com` is an allowed/verified delivery destination and continues routing into the intended Coliving Blueprint inbox.
-4. Create a Cloudflare API token with the minimum email-sending permission required for the account.
-5. In the Pages project, open **Settings → Variables and Secrets** and add encrypted secrets:
-   - `CLOUDFLARE_ACCOUNT_ID`
-   - `CLOUDFLARE_EMAIL_API_TOKEN`
+1. Verify `colivingblueprint.com` as a sending domain in Resend and complete its required authentication records.
+2. Create a Resend API key limited to sending email from the verified domain.
+3. In the Cloudflare Pages project, open **Settings → Variables and Secrets** and add encrypted secrets:
+   - `RESEND_API_KEY`
    - `TURNSTILE_SECRET_KEY`
-6. Add non-secret environment variables:
+4. Add non-secret environment variables:
    - `TURNSTILE_SITE_KEY`
    - `CONTACT_TO` = `info@colivingblueprint.com`
-   - `CONTACT_FROM` = the approved sender on `colivingblueprint.com`, such as `website@colivingblueprint.com`
-7. Do **not** set `CONTACT_TEST_MODE` in preview or production.
-8. Redeploy after adding variables, submit a staging test, and confirm delivery and Reply-To behavior before production approval.
+   - `CONTACT_FROM` = `website@colivingblueprint.com`
+5. Do **not** set `CONTACT_TEST_MODE` in preview or production.
+6. Redeploy after adding variables, submit a staging test, and confirm delivery to `CONTACT_TO` and Reply-To behavior before production approval.
+
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` are not used by the contact form and may be removed from the Pages environment after confirming no other service relies on them.
 
 Create the Turnstile widget for the staging and production hostnames. Cloudflare requires server-side Siteverify validation; this repository implements that validation in the Pages Function.
 
