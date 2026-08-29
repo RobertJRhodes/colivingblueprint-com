@@ -266,6 +266,53 @@
       </div>
     </section>
 
+    <section class="section contact-section" id="contact" aria-labelledby="contact-title">
+      <div class="blueprint-grid contact-grid" aria-hidden="true"></div>
+      <div class="container contact-layout">
+        <div class="contact-intro">
+          <p class="eyebrow">Contact</p>
+          <h2 id="contact-title">Have a Question?</h2>
+          <p>Questions about the book, calculator, shared-housing operations, or Coliving Blueprint are welcome.</p>
+          <p class="contact-direct">Prefer email? <a href="mailto:info@colivingblueprint.com">info@colivingblueprint.com</a></p>
+        </div>
+        <div class="contact-panel">
+          <form class="contact-form" action="/api/contact" method="post" aria-describedby="contact-support contact-status" novalidate>
+            <div class="contact-fields">
+              <div class="field-group">
+                <label for="contact-name">Name</label>
+                <input id="contact-name" name="name" type="text" autocomplete="name" maxlength="100" required>
+              </div>
+              <div class="field-group">
+                <label for="contact-email">Email</label>
+                <input id="contact-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required>
+              </div>
+              <div class="field-group field-full">
+                <label for="contact-subject">Subject</label>
+                <input id="contact-subject" name="subject" type="text" maxlength="160" required>
+              </div>
+              <div class="field-group field-full">
+                <label for="contact-message">Message</label>
+                <textarea id="contact-message" name="message" rows="6" maxlength="5000" required></textarea>
+              </div>
+              <div class="contact-trap" aria-hidden="true">
+                <label for="contact-company">Company website</label>
+                <input id="contact-company" name="company" type="text" tabindex="-1" autocomplete="off">
+              </div>
+              <input name="startedAt" type="hidden" value="">
+              <div class="field-full turnstile-slot" data-turnstile-slot aria-live="polite">
+                <p>Preparing secure message verification…</p>
+              </div>
+            </div>
+            <div class="contact-actions">
+              <button class="button button-gold" type="submit" disabled>Send Message</button>
+              <p id="contact-support">Messages are sent to Robert J. Rhodes at Coliving Blueprint.</p>
+            </div>
+            <div class="form-status" id="contact-status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
     <section class="newsletter dark-section" id="newsletter">
       <div class="container newsletter-inner">
         <div><p class="eyebrow">Field notes for operators</p><h2>Become a Better Housing Operator.</h2><p>Practical ideas on underwriting, systems, resident experience, and the work of building durable shared-housing businesses.</p></div>
@@ -282,7 +329,7 @@
     <div class="container footer-grid">
       <div><a class="wordmark footer-wordmark" href="#top"><span class="wordmark-mark" aria-hidden="true">CB</span><span>Coliving Blueprint</span></a><p>Practical education for professionally operated shared housing.</p></div>
       <nav aria-label="Footer navigation"><h2>Explore</h2><a href="#about">About</a><a href="#book">Book</a><a href="#calculator">Calculator</a><a href="#newsletter">Newsletter</a></nav>
-      <nav aria-label="Legal navigation"><h2>Information</h2><a href="mailto:robert@colivingblueprint.com">Contact</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></nav>
+      <nav aria-label="Legal navigation"><h2>Information</h2><a href="#contact">Contact</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></nav>
       <nav aria-label="Purchase links"><h2>Products</h2><a href="https://www.amazon.com/dp/B0GW1BYMWP" target="_blank" rel="noopener">Book on Amazon</a><a href="https://blueprint127.gumroad.com/l/uuamc" target="_blank" rel="noopener">Coliving Calculator™</a></nav>
     </div>
     <div class="container footer-bottom"><p>© <span>2026</span> Coliving Blueprint. All rights reserved.</p><p>Educational information only. No investment results are guaranteed.</p></div>

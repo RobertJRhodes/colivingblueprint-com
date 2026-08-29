@@ -1,0 +1,11 @@
+{
+  "name": "colivingblueprint-com",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev . --port 8788"
+  },
+  "devDependencies": {
+    "wrangler": "^4.34.0"
+  }
+}

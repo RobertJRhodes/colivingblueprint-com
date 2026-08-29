@@ -20,6 +20,8 @@ The newsletter form remains intentionally disabled until an email provider, form
 ├── index.html                         Homepage and structured metadata
 ├── styles.css                        Design system and responsive layouts
 ├── script.js                         Accessible mobile navigation
+├── functions/api/contact.js          Secure contact-form endpoint
+├── _routes.json                      Limits Functions to the contact API
 ├── privacy.html                      Privacy Policy review draft
 ├── terms.html                        Terms of Use review draft
 ├── 404.html                          Branded not-found page
@@ -38,7 +40,7 @@ The newsletter form remains intentionally disabled until an email provider, form
 
 ## Local preview
 
-From the repository root:
+For a static content preview:
 
 ```powershell
 python -m http.server 8000
@@ -47,6 +49,16 @@ python -m http.server 8000
 Then open [http://localhost:8000](http://localhost:8000). Stop the server with `Ctrl+C`.
 
 The homepage can also be opened directly as `index.html`, although a local server more closely matches hosted behavior.
+
+To test the contact form and Pages Function locally:
+
+```powershell
+copy .dev.vars.example .dev.vars
+pnpm install
+pnpm run dev
+```
+
+Then open [http://localhost:8788](http://localhost:8788). The included test configuration uses Cloudflare's official Turnstile test keys and simulates successful delivery without sending email. `.dev.vars` is ignored by Git.
 
 ## Implementation details
 
@@ -60,6 +72,30 @@ The homepage can also be opened directly as `index.html`, although a local serve
 - Open Graph, Twitter card, canonical, and Book/WebSite structured metadata
 - Cloudflare Pages-compatible security and caching configuration
 - Verified Amazon and Gumroad conversion links
+- Dedicated contact form with server-side validation, Turnstile verification, a honeypot field, timing checks, and accessible success/error states
+
+## Contact form configuration
+
+The browser sends contact submissions to `/api/contact`. The Cloudflare Pages Function validates the request and Turnstile token before sending through Cloudflare Email Service. Secrets are read only from the server-side Pages environment and are never included in frontend code.
+
+Before enabling production delivery:
+
+1. In Cloudflare, open **Compute → Email Service → Email Sending** and onboard `colivingblueprint.com`.
+2. Confirm the sender address selected for `CONTACT_FROM` is allowed by Email Service.
+3. Confirm `info@colivingblueprint.com` is an allowed/verified delivery destination and continues routing into the intended Coliving Blueprint inbox.
+4. Create a Cloudflare API token with the minimum email-sending permission required for the account.
+5. In the Pages project, open **Settings → Variables and Secrets** and add encrypted secrets:
+   - `CLOUDFLARE_ACCOUNT_ID`
+   - `CLOUDFLARE_EMAIL_API_TOKEN`
+   - `TURNSTILE_SECRET_KEY`
+6. Add non-secret environment variables:
+   - `TURNSTILE_SITE_KEY`
+   - `CONTACT_TO` = `info@colivingblueprint.com`
+   - `CONTACT_FROM` = the approved sender on `colivingblueprint.com`, such as `website@colivingblueprint.com`
+7. Do **not** set `CONTACT_TEST_MODE` in preview or production.
+8. Redeploy after adding variables, submit a staging test, and confirm delivery and Reply-To behavior before production approval.
+
+Create the Turnstile widget for the staging and production hostnames. Cloudflare requires server-side Siteverify validation; this repository implements that validation in the Pages Function.
 
 ## Cloudflare Pages staging deployment
 
@@ -70,9 +106,11 @@ When a staging deployment is authorized:
 3. Choose a static HTML/no-framework configuration.
 4. Leave the build command empty.
 5. Set the build output directory to `/` or the repository root, as supported by the current Pages interface.
-6. Deploy to the generated `pages.dev` staging URL first.
-7. Verify the homepage, legal pages, 404 handling, purchase links, security headers, and mobile navigation.
-8. Connect the production domain only after staging approval.
+6. Pages will detect the root `functions/` directory and expose only `/api/contact`, as defined by `_routes.json`.
+7. Deploy to the generated `pages.dev` staging URL first.
+8. Configure the contact-form variables and secrets listed above.
+9. Verify the homepage, contact delivery, legal pages, 404 handling, purchase links, security headers, and mobile navigation.
+10. Connect the production domain only after staging approval.
 
 The `_headers` file is intended for Cloudflare Pages. Confirm the effective headers after staging deployment before connecting the production domain.
 
