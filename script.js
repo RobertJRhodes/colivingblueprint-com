@@ -60,7 +60,12 @@
   };
 
   const loadTurnstile = (siteKey) => new Promise((resolve, reject) => {
+    const loadTimeout = window.setTimeout(() => {
+      reject(new Error('Turnstile loading timed out.'));
+    }, 12000);
+
     const renderWidget = () => {
+      window.clearTimeout(loadTimeout);
       try {
         turnstileSlot.textContent = '';
         turnstileWidgetId = window.turnstile.render(turnstileSlot, {
@@ -99,7 +104,10 @@
     script.async = true;
     script.defer = true;
     script.addEventListener('load', renderWidget, { once: true });
-    script.addEventListener('error', reject, { once: true });
+    script.addEventListener('error', () => {
+      window.clearTimeout(loadTimeout);
+      reject(new Error('Turnstile script could not be loaded.'));
+    }, { once: true });
     document.head.append(script);
   });
 
