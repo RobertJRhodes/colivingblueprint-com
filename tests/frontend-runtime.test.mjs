@@ -4,8 +4,8 @@ import test from 'node:test';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('homepage uses versioned frontend assets and a natively hidden honeypot', async () => {
-  const html = await read('index.html');
+test('contact page uses versioned frontend assets and a natively hidden honeypot', async () => {
+  const html = await read('contact.html');
 
   assert.match(html, /href="styles\.css\?v=[^"]+"/);
   assert.match(html, /src="script\.js\?v=[^"]+"/);

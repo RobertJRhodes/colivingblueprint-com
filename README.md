@@ -1,6 +1,6 @@
 # The Coliving Investment Blueprint
 
-Production-ready static website for [ColivingBlueprint.com](https://colivingblueprint.com). The site presents the book, the Coliving Calculator™, Robert J. Rhodes's operating philosophy, the broader educational ecosystem, and a future newsletter enrollment path.
+Production-ready static website for [ColivingBlueprint.com](https://www.colivingblueprint.com). The four-page site presents the book, the Coliving Calculator™, Robert J. Rhodes's operating philosophy, the secure contact experience, the broader educational ecosystem, and a future newsletter enrollment path.
 
 ## Status
 
@@ -18,8 +18,11 @@ The newsletter form remains intentionally disabled until an email provider, form
 ```text
 .
 ├── index.html                         Homepage and structured metadata
+├── approach.html                      Operating philosophy and framework
+├── calculator.html                    Calculator product destination
+├── contact.html                       Secure contact destination
 ├── styles.css                        Design system and responsive layouts
-├── script.js                         Accessible mobile navigation
+├── script.js                         Mobile navigation and contact-form client
 ├── functions/api/contact.js          Secure contact-form endpoint
 ├── _routes.json                      Limits Functions to the contact API
 ├── privacy.html                      Privacy Policy review draft

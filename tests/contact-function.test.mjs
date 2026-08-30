@@ -16,7 +16,7 @@ const submission = (overrides = {}) => ({
   ...overrides,
 });
 
-const requestFor = (body, origin = 'https://colivingblueprint.com') => new Request(`${origin}/api/contact`, {
+const requestFor = (body, origin = 'https://www.colivingblueprint.com') => new Request(`${origin}/api/contact`, {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
