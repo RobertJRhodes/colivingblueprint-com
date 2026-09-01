@@ -55,7 +55,8 @@ Open [http://localhost:8788](http://localhost:8788). `CONTACT_TEST_MODE=true` us
 
 Production variables and secrets:
 
-- `RESEND_API_KEY` — encrypted secret, used by both functions
+- `RESEND_API_KEY` — encrypted send-only secret used exclusively by the Contact Form
+- `RESEND_AUDIENCE_API_KEY` — encrypted Full-access secret used exclusively by the Field Notes subscriber function for Audience, Contacts, and Topic operations
 - `TURNSTILE_SECRET_KEY` — encrypted secret
 - `TURNSTILE_SITE_KEY`
 - `CONTACT_TO` = `info@colivingblueprint.com`
@@ -64,7 +65,7 @@ Production variables and secrets:
 
 Do not configure `CONTACT_TEST_MODE` outside local testing.
 
-## Remaining manual Resend setup
+## Resend subscriber setup
 
 1. In Resend, create a public opt-out Topic named `Field Notes`.
 2. Copy its topic ID into the Cloudflare Pages Production and Preview variable `RESEND_FIELD_NOTES_TOPIC_ID`.

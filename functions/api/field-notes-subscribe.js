@@ -62,7 +62,7 @@ export const onRequestPost = async ({ request, env }) => {
   if (!verification.success) return json({ ok: false, message: 'Signup verification failed. Please try again.' }, 400);
   if (env.CONTACT_TEST_MODE === 'true') return json({ ok: true, testMode: true });
 
-  const apiKey = env.RESEND_API_KEY;
+  const apiKey = env.RESEND_AUDIENCE_API_KEY;
   const topicId = String(env.RESEND_FIELD_NOTES_TOPIC_ID || '').trim();
   if (!apiKey || !topicId) return json({ ok: false, message: 'Field Notes signup is not configured.' }, 503);
 

@@ -3,4 +3,5 @@
 # and returns a success response without sending an email.
 CONTACT_TEST_MODE=true
 # Production only: Resend public opt-out topic ID for Field Notes notifications.
+# RESEND_AUDIENCE_API_KEY=
 # RESEND_FIELD_NOTES_TOPIC_ID=

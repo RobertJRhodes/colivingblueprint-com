@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { onRequestGet, onRequestPost } from '../functions/api/field-notes-subscribe.js';
 
@@ -51,12 +52,24 @@ test('production creates a Resend contact with topic opt-in', async () => {
     return new Response(JSON.stringify({ id: 'contact-id' }), { status: 200 });
   };
   try {
-    const env = { TURNSTILE_SECRET_KEY: 'secret', RESEND_API_KEY: 'key', RESEND_FIELD_NOTES_TOPIC_ID: 'topic-id' };
+    const env = {
+      TURNSTILE_SECRET_KEY: 'secret',
+      RESEND_API_KEY: 'send-only-key',
+      RESEND_AUDIENCE_API_KEY: 'audience-key',
+      RESEND_FIELD_NOTES_TOPIC_ID: 'topic-id',
+    };
     const response = await onRequestPost({ request: request(good()), env });
     assert.equal(response.status, 200);
     const create = calls.find((call) => call.url.endsWith('/contacts') && call.options.method === 'POST');
     const body = JSON.parse(create.options.body);
     assert.deepEqual(body.topics, [{ id: 'topic-id', subscription: 'opt_in' }]);
     assert.equal(body.email, 'reader@example.com');
+    assert.equal(create.options.headers.Authorization, 'Bearer audience-key');
   } finally { globalThis.fetch = previous; }
+});
+
+test('subscriber runtime does not reference the send-only credential', async () => {
+  const source = await readFile(new URL('../functions/api/field-notes-subscribe.js', import.meta.url), 'utf8');
+  assert.match(source, /env\.RESEND_AUDIENCE_API_KEY/);
+  assert.doesNotMatch(source, /env\.RESEND_API_KEY/);
 });
