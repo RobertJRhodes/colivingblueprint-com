@@ -159,6 +159,7 @@ p { color: var(--muted); }
 .principle-card { padding: 38px 34px 20px; border-top: 1px solid var(--black); }
 .principle-card > span { color: #a27d32; font-size: .68rem; letter-spacing: .12em; }
 .principle-card h3 { margin-top: 45px; font-family: var(--serif); font-size: 1.55rem; font-weight: 400; }
+.principle-card.field-note-preview h3 { margin-top: 0; }
 .callout { max-width: 900px; margin: 70px auto 0; padding: 27px; border-block: 1px solid var(--line); color: #4f4d47; font-family: var(--serif); font-size: 1.25rem; text-align: center; }
 .about-grid { grid-template-columns: 1fr; max-width: 900px; }
 .role-list { margin-bottom: 0; }
@@ -245,7 +246,7 @@ p { color: var(--muted); }
 .field-note-card { display: flex; min-height: 330px; padding: clamp(30px, 4vw, 52px); border: 1px solid var(--line); background: var(--white); flex-direction: column; }
 .field-note-card.featured { grid-column: 1 / -1; min-height: 390px; color: var(--white); background: var(--black); }
 .field-note-card .note-number, .article-meta { color: var(--gold-dark); font-size: .68rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-.field-note-card h2 { margin: auto 0 20px; font-size: clamp(2rem, 4vw, 3.4rem); }
+.field-note-card h2 { margin: 0 0 20px; font-size: clamp(2rem, 4vw, 3.4rem); }
 .field-note-card p { max-width: 660px; }
 .field-note-card a { margin-top: 12px; font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .field-note-card.featured a, .field-note-card.featured p { color: #d3d0c6; }
@@ -260,6 +261,7 @@ p { color: var(--muted); }
 .field-notes-signup .newsletter-inner { align-items: start; }
 .field-note-signup-section { padding: 100px 0; }
 .field-note-signup-layout { display: grid; grid-template-columns: 1fr .9fr; gap: clamp(45px, 8vw, 110px); }
+.keep-together { white-space: nowrap; }
 .field-note-signup { max-width: 620px; }
 .field-note-signup .field-group label { display: block; margin-bottom: 10px; color: #d2d0c7; font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .field-note-signup input[type="email"] { width: 100%; min-height: 54px; padding: 14px 17px; border: 1px solid #4b4a46; border-radius: 0; color: white; background: transparent; font: inherit; }

@@ -63,6 +63,8 @@ test('Home contains real offerings and no future-product promises or portrait pl
   assert.match(html, /id="robert-j-rhodes"/);
   assert.match(html, /biggerpockets\.com\/users\/robertj542/);
   assert.match(html, /View All Field Notes/);
+  assert.match(html, /Observations from the field\./);
+  assert.doesNotMatch(html, /Why coliving works|Frequently asked questions|The ecosystem|Use the system together/);
   assert.doesNotMatch(html, /portrait-placeholder|Future resource|Courses|Software|Operator resources|Join the Newsletter/i);
 });
 

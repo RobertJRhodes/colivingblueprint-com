@@ -47,6 +47,11 @@ test('subscriber UI exposes explicit narrow consent and hidden honeypot', async 
   }
 });
 
+test('internal Field Note IDs never appear in public HTML', async () => {
+  const publicFiles = ['index.html', 'field-notes.html', ...await readdir(path.join(root, 'field-notes')).then((xs) => xs.map((x) => `field-notes/${x}`))];
+  for (const file of publicFiles) assert.doesNotMatch(await read(file), /\bFN\d{2}\b/, file);
+});
+
 test('canonical and hopper source paths are excluded from public discovery', async () => {
   const redirects = await read('_redirects');
   const assetsIgnore = await read('.assetsignore');
