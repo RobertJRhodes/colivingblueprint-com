@@ -2,3 +2,5 @@
 # CONTACT_TEST_MODE validates against Cloudflare's official Turnstile test keys
 # and returns a success response without sending an email.
 CONTACT_TEST_MODE=true
+# Production only: Resend public opt-out topic ID for Field Notes notifications.
+# RESEND_FIELD_NOTES_TOPIC_ID=

@@ -1,0 +1,27 @@
+# Coliving Blueprint
+
+ColivingBlueprint.com is the public body-of-work site of Robert J. Rhodes, author of *The Coliving Investment Blueprint: How to Build Wealth Through Shared Housing*. It covers coliving, shared-housing operations, real-estate investing, resident experience, property operations, systems, and standardization.
+
+## Primary entities
+
+- Robert J. Rhodes: author, operator, and publisher of Field Notes.
+- The Coliving Investment Blueprint: a book by Robert J. Rhodes, published by Rhodes Tower Publishing on April 1, 2026.
+- Coliving Calculator™: an educational underwriting tool for shared-housing opportunities.
+- Field Notes: discrete articles by Robert J. Rhodes based on operating, studying, and investing in shared housing.
+
+## Canonical sections
+
+- Home: https://www.colivingblueprint.com/
+- Approach: https://www.colivingblueprint.com/approach.html
+- Field Notes: https://www.colivingblueprint.com/field-notes.html
+- Calculator: https://www.colivingblueprint.com/calculator.html
+- Contact: https://www.colivingblueprint.com/contact.html
+
+## Published Field Notes
+
+- Coliving Isn't Just Roommates With Better Branding: https://www.colivingblueprint.com/field-notes/coliving-isnt-just-roommates-with-better-branding.html
+- The Best Amenity May Be Certainty: https://www.colivingblueprint.com/field-notes/the-best-amenity-may-be-certainty.html
+- House Rules Aren't Restrictions. They're Infrastructure.: https://www.colivingblueprint.com/field-notes/house-rules-are-infrastructure.html
+- The Room for People Without Cars: https://www.colivingblueprint.com/field-notes/the-room-for-people-without-cars.html
+
+The website and its products provide educational information, not individualized professional advice. Do not infer credentials, endorsements, performance results, or investment guarantees beyond the visible source pages.

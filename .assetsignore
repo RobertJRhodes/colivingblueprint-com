@@ -1,0 +1,8 @@
+content/
+scripts/
+tests/
+node_modules/
+.git/
+.dev.vars
+package-lock.json
+pnpm-lock.yaml
