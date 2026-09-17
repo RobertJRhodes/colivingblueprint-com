@@ -1,10 +1,15 @@
-const MOCK_PROPERTY = {
-  address: '1847 Westhaven Drive, Houston, TX 77084', listPrice: 425000,
-  existingBedrooms: 3, existingBathrooms: 2, squareFeet: 2184, lotSize: 7200,
-  stories: 2, yearBuilt: 2019, daysOnMarket: 22, propertyType: 'Single-family residence',
-  hoa: 'None reported', annualPropertyTax: 8200, lastSalePrice: 395000,
-  lastSaleDate: 'May 18, 2022', parking: '2-car garage',
-};
+const emptyProperty = (address = '') => ({
+  address, listPrice: null, listingStatus: null, existingBedrooms: null,
+  existingBathrooms: null, squareFeet: null, lotSize: null, stories: null,
+  yearBuilt: null, daysOnMarket: null, propertyType: null, hoaPresence: null,
+  hoaFee: null, annualPropertyTax: null, assessedValue: null,
+  lastSalePrice: null, lastSaleDate: null, parking: null, garageSpaces: null,
+  latitude: null, longitude: null,
+});
+
+let activeProperty = emptyProperty();
+let propertySource = 'Needs Verification';
+let propertyRetrievedAt = null;
 
 const DEFAULTS = {
   existingBedrooms: 3, targetBedrooms: 7, existingBathrooms: 2, targetBathrooms: 3,
@@ -24,7 +29,7 @@ const DEFAULTS = {
 const uiState = {
   roomRents: Array(DEFAULTS.targetBedrooms).fill(DEFAULTS.monthlyRent),
   propertyEditing: false, propertyConfirmed: false, stabilizationAuto: true,
-  scenarioRooms: [1, 5, 7], anchorRatings: ['Strong', 'Strong', 'Needs Review', 'Strong'],
+  scenarioRooms: [1, 5, 7], anchorRatings: ['Operator Review Required', 'Operator Review Required', 'Operator Review Required', 'Needs Review'],
 };
 
 const money = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -124,10 +129,12 @@ const field = (key, label, type = 'number', suffix = '', options = '', tip = '')
 const outputCard = (label, value, note = '', tip = '') => `<article class="output-card"><span>${label}${tip ? info(tip) : ''}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</article>`;
 const pressureCard = (label, status, explanation) => `<article class="pressure-card"><div><h3>${label}</h3><span class="status-badge status-${status.toLowerCase().replace(' ', '-')}">${status}</span></div><p>${explanation}</p></article>`;
 
-function propertyCard(key, label, value, type = 'text', status = 'Imported') {
-  const displayed = type === 'money' ? money(value) : type === 'number' ? num(value).toLocaleString() : value;
+function propertyCard(key, label, value, type = 'text', status = propertySource) {
+  const reported = value !== null && value !== undefined && value !== '';
+  const displayed = !reported ? 'Not reported' : type === 'money' ? money(value) : type === 'number' ? num(value).toLocaleString() : value;
   const inputType = type === 'text' ? 'text' : 'number';
-  return `<article class="property-fact" data-property="${key}"><div><span>${label}</span><strong>${displayed}</strong><input aria-label="Edit ${label}" name="property-${key}" type="${inputType}" value="${value}" ${uiState.propertyEditing ? '' : 'hidden'}></div><small class="provenance ${status === 'Needs Verification' ? 'verify' : ''}">${uiState.propertyConfirmed && status !== 'Needs Verification' ? 'User Confirmed' : status}</small></article>`;
+  const provenance = !reported ? 'Needs Verification' : uiState.propertyConfirmed ? 'User Confirmed' : status;
+  return `<article class="property-fact" data-property="${key}"><div><span>${label}</span><strong>${displayed}</strong><input aria-label="Edit ${label}" name="property-${key}" type="${inputType}" value="${reported ? value : ''}" ${uiState.propertyEditing ? '' : 'hidden'}></div><small class="provenance ${provenance === 'Needs Verification' ? 'verify' : ''}">${provenance}</small></article>`;
 }
 
 function readValues() {
@@ -259,19 +266,23 @@ function render() {
 }
 
 function anchorCard(title, rating, fact, source, freshness, why, index) {
-  return `<article class="anchor-evidence"><div class="anchor-evidence-head"><h3>${title}</h3><label><span>Interpretation</span><select data-anchor-rating="${index}"><option${rating === 'Strong' ? ' selected' : ''}>Strong</option><option${rating === 'Needs Review' ? ' selected' : ''}>Needs Review</option><option${rating === 'Weak' ? ' selected' : ''}>Weak</option></select></label></div><dl><div><dt>Fact</dt><dd>${fact}</dd></div><div><dt>Source</dt><dd>${source}</dd></div><div><dt>Freshness</dt><dd>${freshness}</dd></div><div><dt>Why it matters</dt><dd>${why}</dd></div></dl><p class="anchor-caveat">Presence can strengthen the demand thesis; absence or poor access can weaken it. Confirm or override the interpretation above.</p></article>`;
+  const ratings = ['Operator Review Required', 'Not Evaluated', 'Strong', 'Needs Review', 'Weak'];
+  return `<article class="anchor-evidence"><div class="anchor-evidence-head"><h3>${title}</h3><label><span>Interpretation</span><select data-anchor-rating="${index}">${ratings.map((option) => `<option${rating === option ? ' selected' : ''}>${option}</option>`).join('')}</select></label></div><dl><div><dt>Fact</dt><dd>${fact}</dd></div><div><dt>Source</dt><dd>${source}</dd></div><div><dt>Freshness</dt><dd>${freshness}</dd></div><div><dt>Why it matters</dt><dd>${why}</dd></div></dl><p class="anchor-caveat">Presence can strengthen the demand thesis; absence or poor access can weaken it. Confirm or override the interpretation above.</p></article>`;
 }
 
-function renderPropertyGrid(address = MOCK_PROPERTY.address) {
+function renderPropertyGrid() {
   document.querySelector('#property-grid').innerHTML = [
-    propertyCard('address', 'Address', address, 'text', 'User Confirmed'), propertyCard('listPrice', 'List Price', MOCK_PROPERTY.listPrice, 'money'),
-    propertyCard('existingBedrooms', 'Existing Bedrooms', MOCK_PROPERTY.existingBedrooms, 'number'), propertyCard('existingBathrooms', 'Existing Bathrooms', MOCK_PROPERTY.existingBathrooms, 'number'),
-    propertyCard('squareFeet', 'Square Feet', MOCK_PROPERTY.squareFeet, 'number'), propertyCard('lotSize', 'Lot Size', MOCK_PROPERTY.lotSize, 'number'),
-    propertyCard('stories', 'Stories', MOCK_PROPERTY.stories, 'plain'), propertyCard('yearBuilt', 'Year Built', MOCK_PROPERTY.yearBuilt, 'plain'),
-    propertyCard('daysOnMarket', 'Days on Market', MOCK_PROPERTY.daysOnMarket, 'plain'), propertyCard('propertyType', 'Property Type', MOCK_PROPERTY.propertyType),
-    propertyCard('hoa', 'HOA', MOCK_PROPERTY.hoa, 'text', 'Needs Verification'), propertyCard('annualPropertyTax', 'Annual Property Tax', MOCK_PROPERTY.annualPropertyTax, 'money'),
-    propertyCard('lastSalePrice', 'Last Sale Price', MOCK_PROPERTY.lastSalePrice, 'money'), propertyCard('lastSaleDate', 'Last Sale Date', MOCK_PROPERTY.lastSaleDate),
-    propertyCard('parking', 'Parking / Garage', MOCK_PROPERTY.parking, 'text', 'Needs Verification'),
+    propertyCard('address', 'Address', activeProperty.address, 'text', 'User Confirmed'), propertyCard('listPrice', 'List Price', activeProperty.listPrice, 'money'),
+    propertyCard('listingStatus', 'Listing Status', activeProperty.listingStatus), propertyCard('existingBedrooms', 'Existing Bedrooms', activeProperty.existingBedrooms, 'number'),
+    propertyCard('existingBathrooms', 'Existing Bathrooms', activeProperty.existingBathrooms, 'number'), propertyCard('squareFeet', 'Square Feet', activeProperty.squareFeet, 'number'),
+    propertyCard('lotSize', 'Lot Size', activeProperty.lotSize, 'number'), propertyCard('stories', 'Stories', activeProperty.stories, 'number'),
+    propertyCard('yearBuilt', 'Year Built', activeProperty.yearBuilt, 'number'), propertyCard('daysOnMarket', 'Days on Market', activeProperty.daysOnMarket, 'number'),
+    propertyCard('propertyType', 'Property Type', activeProperty.propertyType), propertyCard('hoaPresence', 'HOA Presence', activeProperty.hoaPresence),
+    propertyCard('hoaFee', 'HOA Fee', activeProperty.hoaFee, 'money'), propertyCard('annualPropertyTax', 'Annual Property Tax', activeProperty.annualPropertyTax, 'money'),
+    propertyCard('assessedValue', 'Assessed Value', activeProperty.assessedValue, 'money'), propertyCard('lastSalePrice', 'Last Sale Price', activeProperty.lastSalePrice, 'money'),
+    propertyCard('lastSaleDate', 'Last Sale Date', activeProperty.lastSaleDate), propertyCard('parking', 'Parking / Garage', activeProperty.parking),
+    propertyCard('garageSpaces', 'Garage Spaces', activeProperty.garageSpaces, 'number'), propertyCard('latitude', 'Latitude', activeProperty.latitude, 'number'),
+    propertyCard('longitude', 'Longitude', activeProperty.longitude, 'number'),
   ].join('');
   document.querySelector('#edit-property').textContent = uiState.propertyEditing ? 'Save Property Facts' : 'Edit Property Facts';
 }
@@ -282,9 +293,21 @@ function updateConditionalFields(values) {
   document.querySelectorAll('[data-marketing-mode]').forEach((element) => { element.hidden = element.dataset.marketingMode !== values.marketingMode; });
 }
 
-function initializeWorkspace(address) {
-  document.querySelector('#analyzed-address').textContent = address || MOCK_PROPERTY.address;
-  renderPropertyGrid(address || MOCK_PROPERTY.address);
+function initializeWorkspace(property, source = 'Imported', retrievedAt = null) {
+  activeProperty = { ...emptyProperty(property.address), ...property };
+  propertySource = source;
+  propertyRetrievedAt = retrievedAt;
+  uiState.propertyConfirmed = false;
+  uiState.propertyEditing = source !== 'Imported';
+  document.querySelector('#analyzed-address').textContent = activeProperty.address;
+  renderPropertyGrid();
+  Object.assign(DEFAULTS, {
+    purchasePrice: activeProperty.listPrice ?? 0,
+    propertyTaxes: activeProperty.annualPropertyTax ?? 0,
+    existingBedrooms: activeProperty.existingBedrooms ?? 0,
+    existingBathrooms: activeProperty.existingBathrooms ?? 0,
+    parkingCapacity: activeProperty.garageSpaces ?? DEFAULTS.parkingCapacity,
+  });
   document.querySelector('#conversion-inputs').innerHTML = [
     field('existingBedrooms', 'Existing Bedrooms'), field('targetBedrooms', 'Target Bedrooms'), field('existingBathrooms', 'Existing Bathrooms'), field('targetBathrooms', 'Target Bathrooms'),
     field('parkingCapacity', 'Parking Capacity'), field('renovationBudget', 'Renovation Budget', 'number', '$'), field('furnitureBudget', 'Furniture / Setup Budget', 'number', '$'), field('renovationContingency', 'Renovation Contingency', 'number', '%', '', TIP.renovationContingency),
@@ -317,11 +340,18 @@ function initializeWorkspace(address) {
     field('renovationMonths', 'Renovation Period', 'number', 'months'), field('leaseUpMonths', 'Initial Lease-Up Period', 'number', 'months'), field('stabilizationMonth', 'Expected Stabilization Month', 'number', 'month', '', TIP.stabilization),
     '<p class="input-note">Stabilization initially derives from renovation plus lease-up. Edit the month to override it.</p>',
   ].join('');
+  const freshness = propertyRetrievedAt ? `Retrieved ${new Date(propertyRetrievedAt).toLocaleDateString()}` : 'Not yet verified';
+  const homeFacts = [
+    activeProperty.existingBedrooms !== null ? `${activeProperty.existingBedrooms} bedrooms` : null,
+    activeProperty.existingBathrooms !== null ? `${activeProperty.existingBathrooms} bathrooms` : null,
+    activeProperty.parking,
+    activeProperty.lotSize !== null ? `${num(activeProperty.lotSize).toLocaleString()} sq. ft. lot` : null,
+  ].filter(Boolean).join(', ') || 'Property facts require operator entry and verification.';
   document.querySelector('#anchor-grid').innerHTML = [
-    anchorCard('City', uiState.anchorRatings[0], 'Large and diverse renter and employment base (mock example).', 'Mock public demographic source', 'Illustrative · not live', 'Scale, affordability pressure, and employment diversity can support broad rental demand.', 0),
-    anchorCard('Locality', uiState.anchorRatings[1], 'Major healthcare employer approximately 2.1 miles away (mock example).', 'Mock public map / employer source', 'Illustrative · not live', 'Healthcare employers can create recurring demand from staff, contractors, trainees, and relocating workers.', 1),
-    anchorCard('Neighborhood', uiState.anchorRatings[2], 'Room-rental competition and parking restrictions remain unverified.', 'Operator research required', 'Not yet verified', 'Competition, access, restrictions, and supply shape achievable rent and resident fit.', 2),
-    anchorCard('Home', uiState.anchorRatings[3], '3 existing bedrooms, 2 bathrooms, 2-car garage, and 7,200 sq. ft. lot (mock example).', 'Mock property record', 'Illustrative · not live', 'Layout, baths, parking, shared-space retention, lot size, and conversion complexity determine operating fit.', 3),
+    anchorCard('City', uiState.anchorRatings[0], 'Demand drivers and affordability conditions require operator research.', 'Operator research required', 'Not yet evaluated', 'Scale, affordability pressure, and employment diversity can support broad rental demand.', 0),
+    anchorCard('Locality', uiState.anchorRatings[1], 'Nearby employers, institutions, and access require operator research.', 'Operator research required', 'Not yet evaluated', 'Employment and institutional anchors can create recurring demand from staff, contractors, trainees, and relocating workers.', 1),
+    anchorCard('Neighborhood', uiState.anchorRatings[2], 'Room-rental competition, access, and restrictions require operator research.', 'Operator research required', 'Not yet evaluated', 'Competition, access, restrictions, and supply shape achievable rent and resident fit.', 2),
+    anchorCard('Home', uiState.anchorRatings[3], homeFacts, propertySource === 'Imported' ? 'RentCast property record' : 'User-entered property facts', freshness, 'Layout, baths, parking, shared-space retention, lot size, and conversion complexity determine operating fit.', 3),
   ].join('');
   const workspace = document.querySelector('#calculator-workspace');
   workspace.hidden = false; render(); workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -329,7 +359,30 @@ function initializeWorkspace(address) {
 
 if (typeof document !== 'undefined') {
   const form = document.querySelector('#address-form');
-  form?.addEventListener('submit', (event) => { event.preventDefault(); initializeWorkspace(new FormData(form).get('address')?.toString().trim()); });
+  const lookupStatus = document.querySelector('#property-lookup-status');
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const address = new FormData(form).get('address')?.toString().trim();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = 'Retrieving Property…';
+    lookupStatus.textContent = 'Retrieving available property facts…';
+    try {
+      const response = await fetch(`/api/property?address=${encodeURIComponent(address)}`, { headers: { Accept: 'application/json' } });
+      const body = await response.json();
+      if (!response.ok || !body.ok) throw new Error(body.message || 'Property data could not be retrieved.');
+      document.querySelector('#workspace-source').textContent = body.cached ? 'Verified property lookup · cached response' : 'Verified property lookup · live response';
+      lookupStatus.textContent = 'Available property facts retrieved. Review every field before relying on the analysis.';
+      initializeWorkspace(body.property, 'Imported', body.retrievedAt);
+    } catch (error) {
+      lookupStatus.textContent = `${error.message} Manual entry is available below.`;
+      document.querySelector('#workspace-source').textContent = 'Manual-entry mode · verify all property facts';
+      initializeWorkspace(emptyProperty(address), 'Needs Verification');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Analyze Property';
+    }
+  });
   document.querySelector('#calculator-workspace')?.addEventListener('input', (event) => {
     if (event.target.matches('[data-room-rent]')) uiState.roomRents[num(event.target.dataset.roomRent)] = num(event.target.value);
     if (event.target.name === 'targetBedrooms') syncRoomRents(event.target.value, document.querySelector('[name="monthlyRent"]')?.value);
@@ -343,23 +396,24 @@ if (typeof document !== 'undefined') {
   document.querySelector('#calculator-workspace')?.addEventListener('change', (event) => {
     if (event.target.matches('[data-anchor-rating]')) { uiState.anchorRatings[num(event.target.dataset.anchorRating)] = event.target.value; render(); }
   });
-  document.querySelector('#confirm-property')?.addEventListener('click', () => { uiState.propertyConfirmed = true; renderPropertyGrid(document.querySelector('#analyzed-address').textContent); });
+  document.querySelector('#confirm-property')?.addEventListener('click', () => { uiState.propertyConfirmed = true; renderPropertyGrid(); });
   document.querySelector('#edit-property')?.addEventListener('click', () => {
     if (uiState.propertyEditing) {
       document.querySelectorAll('[name^="property-"]').forEach((input) => {
-        const key = input.name.replace('property-', ''); MOCK_PROPERTY[key] = input.type === 'number' ? num(input.value) : input.value;
+        const key = input.name.replace('property-', ''); activeProperty[key] = input.value === '' ? null : input.type === 'number' ? num(input.value) : input.value;
       });
-      Object.assign(DEFAULTS, { purchasePrice: MOCK_PROPERTY.listPrice, propertyTaxes: MOCK_PROPERTY.annualPropertyTax, existingBedrooms: MOCK_PROPERTY.existingBedrooms, existingBathrooms: MOCK_PROPERTY.existingBathrooms });
-      const linkedFields = { purchasePrice: MOCK_PROPERTY.listPrice, propertyTaxes: MOCK_PROPERTY.annualPropertyTax, existingBedrooms: MOCK_PROPERTY.existingBedrooms, existingBathrooms: MOCK_PROPERTY.existingBathrooms };
+      propertySource = 'User Override';
+      Object.assign(DEFAULTS, { purchasePrice: activeProperty.listPrice ?? 0, propertyTaxes: activeProperty.annualPropertyTax ?? 0, existingBedrooms: activeProperty.existingBedrooms ?? 0, existingBathrooms: activeProperty.existingBathrooms ?? 0 });
+      const linkedFields = { purchasePrice: activeProperty.listPrice ?? 0, propertyTaxes: activeProperty.annualPropertyTax ?? 0, existingBedrooms: activeProperty.existingBedrooms ?? 0, existingBathrooms: activeProperty.existingBathrooms ?? 0 };
       Object.entries(linkedFields).forEach(([name, value]) => { const input = document.querySelector(`[name="${name}"]`); if (input) input.value = value; });
       if (document.querySelector('[name="purchaseMethod"]')?.value === 'financed') {
         const down = document.querySelector('[name="downPayment"]'); const loan = document.querySelector('[name="loanAmount"]');
-        if (down && loan) loan.value = Math.max(0, MOCK_PROPERTY.listPrice - num(down.value));
+        if (down && loan) loan.value = Math.max(0, num(activeProperty.listPrice) - num(down.value));
       }
-      document.querySelector('#analyzed-address').textContent = MOCK_PROPERTY.address;
+      document.querySelector('#analyzed-address').textContent = activeProperty.address;
     }
-    uiState.propertyEditing = !uiState.propertyEditing; renderPropertyGrid(MOCK_PROPERTY.address); render();
+    uiState.propertyEditing = !uiState.propertyEditing; renderPropertyGrid(); render();
   });
-  document.querySelector('#start-over')?.addEventListener('click', () => { document.querySelector('#calculator-workspace').hidden = true; form.reset(); document.querySelector('#top').scrollIntoView({ behavior: 'smooth' }); });
+  document.querySelector('#start-over')?.addEventListener('click', () => { document.querySelector('#calculator-workspace').hidden = true; form.reset(); lookupStatus.textContent = 'Property facts are retrieved only after you select Analyze Property.'; activeProperty = emptyProperty(); document.querySelector('#top').scrollIntoView({ behavior: 'smooth' }); });
   document.querySelector('[data-scroll-to]')?.addEventListener('click', (event) => document.querySelector(`#${event.currentTarget.dataset.scrollTo}`)?.scrollIntoView({ behavior: 'smooth' }));
 }

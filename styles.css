@@ -85,6 +85,10 @@ p { color: var(--muted); }
 .workspace-header h2 { margin-top: 5px; font-size: clamp(1.5rem, 3vw, 2.4rem); }
 .workspace-status { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); font-size: .82rem; }
 .workspace-status span { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.workspace-status b { font: inherit; font-weight: 500; }
+.address-form button:disabled { cursor: wait; opacity: .72; }
+.status-operator-review-required, .status-not-evaluated { color: #f1d796; border-color: rgba(201,168,92,.6); background: rgba(201,168,92,.1); }
+.deal-summary #start-over { color: var(--black); background: var(--white); border-color: var(--white); }
 .underwriting-section, .pressure-section, .deal-summary { padding-block: clamp(72px, 9vw, 120px); }
 .soft-section { background: #f3f1eb; }
 .underwriting-heading { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .7fr); align-items: end; gap: 48px; margin-bottom: 42px; }
@@ -197,6 +201,7 @@ p { color: var(--muted); }
   .return-callout { grid-template-columns: 1fr; }
   .return-callout strong { grid-row: auto; }
   .workspace-actions .button { width: 100%; }
+  .info-tip > span { position: fixed; right: 16px; bottom: 16px; left: 16px; width: auto; transform: none; }
 }
 .trust-line { display: flex; align-items: center; gap: 10px; font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; }
 .trust-line span { color: var(--gold); }

@@ -3,28 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore the Coliving Calculator™, an analytical tool for testing shared-housing revenue, occupancy, expenses, cash flow, sensitivity, and returns.">
+  <meta name="description" content="Use The Coliving Deal Underwriting Engine to retrieve property facts, model shared-housing operations, pressure-test assumptions, and compare scenarios.">
   <meta name="theme-color" content="#10100f">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="The Coliving Investment Blueprint">
-  <meta property="og:title" content="The Coliving Calculator™ | Coliving Blueprint">
+  <meta property="og:title" content="The Coliving Deal Underwriting Engine | Coliving Blueprint">
   <meta property="og:description" content="Underwrite the operation—not just the property.">
-  <meta property="og:url" content="https://www.colivingblueprint.com/calculator.html">
+  <meta property="og:url" content="https://www.colivingblueprint.com/calculator">
   <meta property="og:image" content="https://www.colivingblueprint.com/assets/book-hardcover-editorial-fallback.jpg">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="1200">
   <meta property="og:image:alt" content="The Coliving Investment Blueprint by Robert J. Rhodes">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://www.colivingblueprint.com/calculator.html">
+  <link rel="canonical" href="https://www.colivingblueprint.com/calculator">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="site.webmanifest">
-  <title>The Coliving Calculator™ | Coliving Blueprint</title>
+  <title>The Coliving Deal Underwriting Engine | Coliving Blueprint</title>
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"WebPage","name":"The Coliving Calculator","url":"https://www.colivingblueprint.com/calculator.html","isPartOf":{"@type":"WebSite","name":"The Coliving Investment Blueprint","url":"https://www.colivingblueprint.com/"}}
+  {"@context":"https://schema.org","@type":"WebApplication","name":"The Coliving Deal Underwriting Engine","applicationCategory":"FinanceApplication","url":"https://www.colivingblueprint.com/calculator","isPartOf":{"@type":"WebSite","name":"The Coliving Investment Blueprint","url":"https://www.colivingblueprint.com/"}}
   </script>
-  <link rel="stylesheet" href="styles.css?v=20260917-2">
+  <link rel="stylesheet" href="styles.css?v=20260917-3">
   <script src="script.js?v=20260831-1" defer></script>
-  <script type="module" src="calculator.js?v=20260917-2"></script>
+  <script type="module" src="calculator.js?v=20260917-3"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -39,12 +39,12 @@
   </header>
 
   <main id="main">
-    <section class="calculator-entry dark-section" id="top"><div class="blueprint-grid" aria-hidden="true"></div><div class="container calculator-entry-inner"><p class="eyebrow">The Coliving Deal Underwriting Engine</p><h1>Underwrite the deal behind the operation.</h1><p>Analyze whether a single-family property can support a durable coliving model before you commit capital.</p><form class="address-form" id="address-form"><label for="property-address">Enter property address</label><div class="address-row"><input id="property-address" name="address" type="text" autocomplete="street-address" placeholder="Example: 1847 Westhaven Drive, Houston, TX" required><button class="button button-gold" type="submit">Analyze Property</button></div><p class="prototype-note">Prototype mode uses a realistic mocked Houston property. No external property-data service is connected.</p></form></div></section>
+    <section class="calculator-entry dark-section" id="top"><div class="blueprint-grid" aria-hidden="true"></div><div class="container calculator-entry-inner"><p class="eyebrow">The Coliving Deal Underwriting Engine</p><h1>Underwrite the deal behind the operation.</h1><p>Analyze whether a single-family property can support a durable coliving model before you commit capital.</p><form class="address-form" id="address-form"><label for="property-address">Enter property address</label><div class="address-row"><input id="property-address" name="address" type="text" autocomplete="street-address" placeholder="Example: 1847 Westhaven Drive, Houston, TX" required><button class="button button-gold" type="submit">Analyze Property</button></div><p class="prototype-note" id="property-lookup-status" role="status" aria-live="polite">Property facts are retrieved only after you select Analyze Property.</p></form></div></section>
 
     <div class="calculator-workspace" id="calculator-workspace" hidden aria-live="polite">
-      <div class="container workspace-header"><div><p class="eyebrow">Underwriting workspace</p><h2 id="analyzed-address">Mock property analysis</h2></div><p class="workspace-status"><span></span> Prototype analysis · mocked data</p></div>
+      <div class="container workspace-header"><div><p class="eyebrow">Underwriting workspace</p><h2 id="analyzed-address">Property analysis</h2></div><p class="workspace-status"><span aria-hidden="true"></span><b id="workspace-source">Property facts require verification</b></p></div>
 
-      <section class="underwriting-section" aria-labelledby="snapshot-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">01 · Property facts</p><h2 id="snapshot-title">Property Snapshot</h2></div><div class="button-row compact"><button class="button button-outline-dark" id="confirm-property" type="button">Confirm Imported Data</button><button class="text-button" id="edit-property" type="button">Edit Property Facts</button></div></div><div class="property-grid" id="property-grid"></div><p class="underwriting-disclaimer">Third-party property data should be independently verified before making investment decisions.</p></div></section>
+      <section class="underwriting-section" aria-labelledby="snapshot-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">01 · Property facts</p><h2 id="snapshot-title">Property Snapshot</h2></div><div class="button-row compact"><button class="button button-outline-dark" id="confirm-property" type="button">Confirm Property Facts</button><button class="text-button" id="edit-property" type="button">Edit Property Facts</button></div></div><div class="property-grid" id="property-grid"></div><p class="underwriting-disclaimer">Third-party property data should be independently verified before making investment decisions.</p></div></section>
 
       <section class="underwriting-section soft-section" aria-labelledby="conversion-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">02 · Conversion plan</p><h2 id="conversion-title">Coliving Conversion</h2></div><p>Define the physical plan before testing the financial model.</p></div><div class="input-grid" id="conversion-inputs"></div><p class="underwriting-disclaimer">You are responsible for confirming code, permitting, zoning, HOA, insurance, and legal-bedroom requirements.</p></div></section>
 
@@ -58,11 +58,11 @@
 
       <section class="pressure-section dark-section" aria-labelledby="pressure-title"><div class="blueprint-grid" aria-hidden="true"></div><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Structured decision support</p><h2 id="pressure-title">Coliving Pressure Test</h2></div><p>Qualitative checks expose the assumptions most likely to require operator judgment. They are not an investment recommendation.</p></div><div class="pressure-grid" id="pressure-grid"></div></div></section>
 
-      <section class="underwriting-section" aria-labelledby="anchor-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Location to operation</p><h2 id="anchor-title">Anchor Framework</h2></div><p>Review the evidence behind each interpretation, then confirm or override it with operator judgment.</p></div><p class="evidence-notice"><strong>Prototype evidence:</strong> The examples below are mocked to demonstrate sourcing, freshness, and interpretation architecture. No live source is connected.</p><div class="anchor-grid" id="anchor-grid"></div></div></section>
+      <section class="underwriting-section" aria-labelledby="anchor-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Location to operation</p><h2 id="anchor-title">Anchor Framework</h2></div><p>Review the available evidence behind each interpretation, then confirm or override it with operator judgment.</p></div><p class="evidence-notice"><strong>Operator review required:</strong> City, locality, and neighborhood demand evidence is not supplied by the property lookup. Research and document those anchors before relying on the model.</p><div class="anchor-grid" id="anchor-grid"></div></div></section>
 
       <section class="underwriting-section soft-section" aria-labelledby="scenario-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">07 · Alternatives</p><h2 id="scenario-title">Scenario Comparison</h2></div><p>Edit rooms, rent, and occupancy to compare the operating models.</p></div><div class="table-scroll"><table class="scenario-table"><thead><tr><th scope="col">Metric</th><th scope="col">Traditional LTR</th><th scope="col" id="scenario-col-1">5-Bedroom Coliving</th><th scope="col" id="scenario-col-2">7-Bedroom Coliving</th></tr></thead><tbody id="scenario-body"></tbody></table></div></div></section>
 
-      <section class="deal-summary dark-section" aria-labelledby="summary-title"><div class="blueprint-grid" aria-hidden="true"></div><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Base case</p><h2 id="summary-title">Deal Summary</h2></div><p>See acquisition capital, operations, debt service, and time to stabilization in one view.</p></div><div class="summary-grid" id="summary-grid"></div><div class="return-callout" id="return-callout"></div><div class="workspace-actions"><button class="button button-gold" type="button" data-scroll-to="scenario-title">Compare Scenarios</button><button class="button button-outline" type="button" disabled title="Prototype placeholder">Export to Excel</button><button class="button button-outline" id="start-over" type="button">Start Over</button><button class="button button-outline future-button" type="button" disabled>Save Deal · Future Feature</button></div><p class="prototype-note light-note">The Excel Investor Edition remains available as the downloadable, offline, auditable power-user model and future export destination.</p></div></section>
+      <section class="deal-summary dark-section" aria-labelledby="summary-title"><div class="blueprint-grid" aria-hidden="true"></div><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Base case</p><h2 id="summary-title">Deal Summary</h2></div><p>See acquisition capital, operations, debt service, and time to stabilization in one view.</p></div><div class="summary-grid" id="summary-grid"></div><div class="return-callout" id="return-callout"></div><div class="workspace-actions"><button class="button button-gold" type="button" data-scroll-to="scenario-title">Compare Scenarios</button><button class="button button-outline" type="button" disabled title="Export is not available in this release">Export to Excel</button><button class="button button-outline" id="start-over" type="button">Start Over</button><button class="button button-outline future-button" type="button" disabled>Save Deal · Future Feature</button></div><p class="prototype-note light-note">The Excel Investor Edition remains available as the downloadable, offline, auditable power-user model and future export destination.</p></div></section>
 
       <section class="underwriting-section" aria-labelledby="comps-title"><div class="container narrow"><p class="eyebrow">Market validation</p><h2 id="comps-title">Comparable Data</h2><p>Comparable property and room-level market data may be added in a future version. For now, users should independently verify local room rents and competing shared-housing inventory.</p></div></section>
 

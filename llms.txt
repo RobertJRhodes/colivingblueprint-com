@@ -6,7 +6,8 @@ ColivingBlueprint.com is the public body-of-work site of Robert J. Rhodes, autho
 
 - Robert J. Rhodes: author, operator, and publisher of Operator Insights.
 - The Coliving Investment Blueprint: a book by Robert J. Rhodes, published by Rhodes Tower Publishing on April 1, 2026.
-- Coliving Calculator™: an educational underwriting tool for shared-housing opportunities.
+- The Coliving Deal Underwriting Engine: a free web tool for retrieving available property facts and modeling shared-housing operations.
+- The Coliving Calculator™ Investor Edition: the downloadable Excel model for offline and formula-level analysis.
 - Operator Insights: discrete articles by Robert J. Rhodes based on operating, studying, and investing in shared housing.
 
 ## Canonical sections
@@ -14,7 +15,7 @@ ColivingBlueprint.com is the public body-of-work site of Robert J. Rhodes, autho
 - Home: https://www.colivingblueprint.com/
 - Approach: https://www.colivingblueprint.com/approach.html
 - Operator Insights: https://www.colivingblueprint.com/field-notes.html
-- Calculator: https://www.colivingblueprint.com/calculator.html
+- Underwriting Engine: https://www.colivingblueprint.com/calculator
 - Contact: https://www.colivingblueprint.com/contact.html
 
 ## Published Operator Insights

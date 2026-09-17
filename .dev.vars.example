@@ -5,3 +5,5 @@ CONTACT_TEST_MODE=true
 # Production only: Resend public opt-out topic ID for Field Notes notifications.
 # RESEND_AUDIENCE_API_KEY=
 # RESEND_FIELD_NOTES_TOPIC_ID=
+# Production only: server-side RentCast property-data credential.
+# RENTCAST_API_KEY=

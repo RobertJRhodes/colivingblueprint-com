@@ -23,18 +23,19 @@ test('page preserves route, visual shell, and clear product distinction', async 
   assert.match(html, /The Coliving Calculator™ Investor Edition/);
   assert.match(html, /id="address-form"/);
   assert.match(html, /src="calculator\.js\?v=/);
-  assert.match(html, /href="https:\/\/www\.colivingblueprint\.com\/calculator\.html"/);
+  assert.match(html, /href="https:\/\/www\.colivingblueprint\.com\/calculator"/);
   assert.match(html, /https:\/\/blueprint127\.gumroad\.com\/l\/uuamc/);
 });
 
-test('all Revision 2 sections and mocked evidence disclosure are present', async () => {
+test('all Revision 2 sections and production evidence states are present', async () => {
   const html = await read('calculator.html');
   const script = await read('calculator.js');
   for (const heading of ['Property Snapshot', 'Coliving Conversion', 'Revenue Model', 'Operating Costs', 'Financing / Capital', 'Project Timeline', 'Coliving Pressure Test', 'Anchor Framework', 'Scenario Comparison', 'Deal Summary', 'Comparable Data']) assert.match(html, new RegExp(heading));
   assert.match(script, /Lot Size/);
   assert.match(script, /Stories/);
-  assert.match(html, /Prototype evidence/);
-  assert.match(script, /Mock public demographic source/);
+  assert.match(html, /Operator review required/);
+  assert.match(script, /Operator Review Required/);
+  assert.doesNotMatch(script, /MOCK_PROPERTY|Mock public demographic source/);
 });
 
 test('cash purchase calculates revenue, renovation-only contingency, expenses, and return', () => {

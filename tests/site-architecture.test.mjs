@@ -51,7 +51,8 @@ test('canonical metadata, sitemap, and machine-readable discovery cover public p
   for (const file of [...primaryPages, ...articles]) {
     const html = await read(file);
     assert.match(html, /<link rel="canonical" href="https:\/\/www\.colivingblueprint\.com\//, file);
-    assert.match(sitemap, new RegExp(file === 'index.html' ? 'https://www\\.colivingblueprint\\.com/' : file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    const sitemapPath = file === 'index.html' ? 'https://www\\.colivingblueprint\\.com/' : file === 'calculator.html' ? 'https://www\\.colivingblueprint\\.com/calculator' : file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(sitemap, new RegExp(sitemapPath));
   }
   const llms = await read('llms.txt');
   assert.match(llms, /Robert J\. Rhodes/);
@@ -64,7 +65,7 @@ test('Home contains real offerings and no future-product promises or portrait pl
   assert.match(html, /biggerpockets\.com\/users\/robertj542/);
   assert.match(html, /View All Operator Insights/);
   assert.match(html, /Observations from the field\./);
-  assert.match(html, /The calculator is the pressure test\./);
+  assert.match(html, /The engine is the pressure test\./);
   assert.match(html, /conventional 3-bedroom, 2-bath single-family home as a 7-bedroom shared-housing property/);
   assert.match(html, /Coliving means renting individual rooms inside a shared home, supported by clear rules, shared spaces, and professional operations\./);
   assert.match(html, /My work in healthcare operations and shared housing is connected by the same discipline: building systems that perform after the plan meets reality\./);
