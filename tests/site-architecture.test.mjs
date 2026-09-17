@@ -15,7 +15,7 @@ const articles = [
   'field-notes/the-room-for-people-without-cars.html',
 ];
 const allPages = [...primaryPages, ...articles, 'privacy.html', 'terms.html', '404.html'];
-const primaryLabels = ['Home', 'Approach', 'Field Notes', 'Calculator', 'Contact'];
+const primaryLabels = ['Home', 'Approach', 'Operator Insights', 'Calculator', 'Contact'];
 const hrefsIn = (html) => [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => ({ href: m[1], label: m[2].replace(/<[^>]+>/g, '').trim() }));
 
 test('five public destinations expose consistent desktop and mobile navigation', async () => {
@@ -55,19 +55,29 @@ test('canonical metadata, sitemap, and machine-readable discovery cover public p
   }
   const llms = await read('llms.txt');
   assert.match(llms, /Robert J\. Rhodes/);
-  assert.match(llms, /Field Notes/);
+  assert.match(llms, /Operator Insights/);
 });
 
 test('Home contains real offerings and no future-product promises or portrait placeholder', async () => {
   const html = await read('index.html');
   assert.match(html, /id="robert-j-rhodes"/);
   assert.match(html, /biggerpockets\.com\/users\/robertj542/);
-  assert.match(html, /View All Field Notes/);
+  assert.match(html, /View All Operator Insights/);
   assert.match(html, /Observations from the field\./);
   assert.match(html, /The calculator is the pressure test\./);
   assert.match(html, /conventional 3-bedroom, 2-bath single-family home as a 7-bedroom shared-housing property/);
+  assert.match(html, /Coliving means renting individual rooms inside a shared home, supported by clear rules, shared spaces, and professional operations\./);
+  assert.match(html, /My work in healthcare operations and shared housing is connected by the same discipline: building systems that perform after the plan meets reality\./);
   assert.doesNotMatch(html, /Why coliving works|Frequently asked questions|The ecosystem|Use the system together/);
   assert.doesNotMatch(html, /portrait-placeholder|Future resource|Courses|Software|Operator resources|Join the Newsletter/i);
+});
+
+test('Approach defines coliving before deeper operating guidance', async () => {
+  const html = await read('approach.html');
+  const definition = html.indexOf('What is coliving?');
+  const operations = html.indexOf('Buying the property is only the beginning.');
+  assert.ok(definition > -1 && definition < operations);
+  assert.match(html, /Coliving is a rental model where residents lease individual bedrooms inside a shared home, often with utilities or amenities included, and access to common spaces governed by clear house-level operating systems\./);
 });
 
 test('purchase and contact destinations remain intact', async () => {

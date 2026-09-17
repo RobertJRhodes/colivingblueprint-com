@@ -28,7 +28,7 @@ test('launch articles carry locked source, exact body, and valid Article JSON-LD
     const html = await read(`field-notes/${url}`);
     assert.match(html, /By <a[^>]+>Robert J\. Rhodes<\/a>/);
     assert.match(html, /<time datetime="2026-08-31">/);
-    assert.match(html, /Get the next Field Note/i);
+    assert.match(html, /Get the next Operator Insight/i);
     const schema = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
     assert.equal(JSON.parse(schema)['@type'], 'Article');
     const sourceBody = markdown.split('\n---\n\n# ')[1].split(/\n{2,}/).slice(1).join(' ');
@@ -45,6 +45,14 @@ test('subscriber UI exposes explicit narrow consent and hidden honeypot', async 
     assert.match(html, /class="contact-trap"[^>]*hidden/);
     assert.match(html, /unsubscribe or preference link/);
   }
+});
+
+test('public editorial labels use Operator Insights while legacy routes remain stable', async () => {
+  const landing = await read('field-notes.html');
+  assert.match(landing, /<title>Operator Insights on Coliving and Shared-Housing Operations<\/title>/);
+  assert.match(landing, /<p class="eyebrow">Operator Insights<\/p>/);
+  assert.match(landing, /href="field-notes\//);
+  assert.doesNotMatch(landing, />Field Notes<\/a>/);
 });
 
 test('internal Field Note IDs never appear in public HTML', async () => {

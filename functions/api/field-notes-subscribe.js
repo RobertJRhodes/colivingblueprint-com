@@ -53,7 +53,7 @@ export const onRequestPost = async ({ request, env }) => {
   const email = cleanEmail(body.email);
   const startedAt = Number(body.startedAt);
   const elapsed = Date.now() - startedAt;
-  if (!validEmail(email) || body.consent !== 'field-notes') return json({ ok: false, message: 'Enter a valid email and confirm Field Notes consent.' }, 400);
+  if (!validEmail(email) || body.consent !== 'field-notes') return json({ ok: false, message: 'Enter a valid email and confirm Operator Insights consent.' }, 400);
   if (!Number.isFinite(startedAt) || elapsed < 2000 || elapsed > 7200000) return json({ ok: false, message: 'Please refresh the page and try again.' }, 400);
 
   const turnstileSecret = env.CONTACT_TEST_MODE === 'true' ? '1x0000000000000000000000000000000AA' : env.TURNSTILE_SECRET_KEY;
@@ -64,7 +64,7 @@ export const onRequestPost = async ({ request, env }) => {
 
   const apiKey = env.RESEND_AUDIENCE_API_KEY;
   const topicId = String(env.RESEND_FIELD_NOTES_TOPIC_ID || '').trim();
-  if (!apiKey || !topicId) return json({ ok: false, message: 'Field Notes signup is not configured.' }, 503);
+  if (!apiKey || !topicId) return json({ ok: false, message: 'Operator Insights signup is not configured.' }, 503);
 
   try {
     const encodedEmail = encodeURIComponent(email);

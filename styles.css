@@ -67,6 +67,7 @@ p { color: var(--muted); }
 .blueprint-grid { position: absolute; inset: 0 0 0 48%; opacity: .08; background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px); background-size: 42px 42px; mask-image: linear-gradient(90deg, transparent, #000); }
 .hero-grid { position: relative; display: grid; grid-template-columns: 1.25fr .75fr; align-items: center; gap: 90px; }
 .hero-lede { max-width: 680px; font-size: clamp(1.08rem, 1.7vw, 1.3rem); }
+.hero-definition { max-width: 660px; margin: 30px 0 0; padding-left: 18px; border-left: 2px solid var(--gold); color: #e1dfd6; font-size: 1rem; }
 .trust-line { display: flex; align-items: center; gap: 10px; font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; }
 .trust-line span { color: var(--gold); }
 .hero-visual { min-width: 0; }

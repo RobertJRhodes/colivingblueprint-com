@@ -238,7 +238,7 @@
       .then((config) => { if (!config.turnstileSiteKey) throw new Error(); return renderTurnstile(config.turnstileSiteKey); })
       .catch(() => {
         turnstileSlot.textContent = '';
-        setStatus('error', 'Field Notes signup is unavailable in this preview. Please try again later.');
+        setStatus('error', 'Operator Insights signup is unavailable in this preview. Please try again later.');
       });
 
     signupForm.addEventListener('input', (event) => {
@@ -269,12 +269,12 @@
         startedAt.value = String(Date.now());
         ready = false;
         if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId);
-        setStatus('success', 'You’re subscribed. The next Field Note will arrive by email.', true);
+        setStatus('success', 'You’re subscribed. The next Operator Insight will arrive by email.', true);
       } catch (error) {
         ready = true;
         setStatus('error', 'Your subscription could not be saved. Please try again.', true);
       } finally {
-        submitButton.textContent = 'Get the Next Field Note';
+        submitButton.textContent = 'Get the Next Operator Insight';
         submitButton.disabled = !ready;
       }
     });

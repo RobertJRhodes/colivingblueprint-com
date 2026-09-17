@@ -4,20 +4,20 @@ ColivingBlueprint.com is the public body-of-work site of Robert J. Rhodes, autho
 
 ## Primary entities
 
-- Robert J. Rhodes: author, operator, and publisher of Field Notes.
+- Robert J. Rhodes: author, operator, and publisher of Operator Insights.
 - The Coliving Investment Blueprint: a book by Robert J. Rhodes, published by Rhodes Tower Publishing on April 1, 2026.
 - Coliving Calculator™: an educational underwriting tool for shared-housing opportunities.
-- Field Notes: discrete articles by Robert J. Rhodes based on operating, studying, and investing in shared housing.
+- Operator Insights: discrete articles by Robert J. Rhodes based on operating, studying, and investing in shared housing.
 
 ## Canonical sections
 
 - Home: https://www.colivingblueprint.com/
 - Approach: https://www.colivingblueprint.com/approach.html
-- Field Notes: https://www.colivingblueprint.com/field-notes.html
+- Operator Insights: https://www.colivingblueprint.com/field-notes.html
 - Calculator: https://www.colivingblueprint.com/calculator.html
 - Contact: https://www.colivingblueprint.com/contact.html
 
-## Published Field Notes
+## Published Operator Insights
 
 - Coliving Isn't Just Roommates With Better Branding: https://www.colivingblueprint.com/field-notes/coliving-isnt-just-roommates-with-better-branding.html
 - The Best Amenity May Be Certainty: https://www.colivingblueprint.com/field-notes/the-best-amenity-may-be-certainty.html
