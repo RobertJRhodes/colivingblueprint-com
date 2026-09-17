@@ -3,67 +3,99 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { calculateDeal, returnBand } from '../calculator.js';
+import { calculateDeal, monthlyPrincipalInterest, returnBand } from '../calculator.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
+const base = {
+  legalBedrooms: 7, targetBedrooms: 7, monthlyRent: 1100, occupancy: 92, ancillaryIncome: 100,
+  propertyTaxes: 8200, insurance: 3600, utilities: 12000, internet: 1200, cleaning: 4800,
+  houseServices: 2400, management: 8, maintenance: 5, capex: 3, marketingMode: 'annual',
+  marketingAnnual: 1800, marketingPercent: 0, purchaseMethod: 'cash', purchasePrice: 425000,
+  closingCosts: 12000, renovationBudget: 65000, furnitureBudget: 18000,
+  otherAcquisitionCosts: 3500, renovationContingency: 10, renovationMonths: 3,
+  leaseUpMonths: 4, stabilizationMonth: 7,
+};
 
-test('calculator page loads the prototype without changing its route', async () => {
+test('page preserves route, visual shell, and clear product distinction', async () => {
   const html = await read('calculator.html');
-  assert.match(html, /Deal Underwriting Engine/);
+  assert.match(html, /The Coliving Deal Underwriting Engine/);
+  assert.match(html, /The Coliving Calculator™ Investor Edition/);
   assert.match(html, /id="address-form"/);
   assert.match(html, /src="calculator\.js\?v=/);
   assert.match(html, /href="https:\/\/www\.colivingblueprint\.com\/calculator\.html"/);
+  assert.match(html, /https:\/\/blueprint127\.gumroad\.com\/l\/uuamc/);
 });
 
-test('mocked address analysis and every key underwriting section are present', async () => {
+test('all Revision 2 sections and mocked evidence disclosure are present', async () => {
   const html = await read('calculator.html');
   const script = await read('calculator.js');
-  for (const heading of ['Property Snapshot','Coliving Conversion','Revenue Model','Operating Costs','Financing / Capital','Coliving Pressure Test','Anchor Framework','Scenario Comparison','Deal Summary','Comparable Data']) {
-    assert.match(html, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  }
-  assert.match(script, /1847 Westhaven Drive, Houston, TX 77084/);
-  assert.match(script, /initializeWorkspace/);
-  assert.match(html, /Prototype analysis · mocked data/);
+  for (const heading of ['Property Snapshot', 'Coliving Conversion', 'Revenue Model', 'Operating Costs', 'Financing / Capital', 'Project Timeline', 'Coliving Pressure Test', 'Anchor Framework', 'Scenario Comparison', 'Deal Summary', 'Comparable Data']) assert.match(html, new RegExp(heading));
+  assert.match(script, /Lot Size/);
+  assert.match(script, /Stories/);
+  assert.match(html, /Prototype evidence/);
+  assert.match(script, /Mock public demographic source/);
 });
 
-test('base deal calculations update revenue, expenses, cash flow, and return', () => {
-  const result = calculateDeal({
-    legalBedrooms: 7, monthlyRent: 1100, occupancy: 92, ancillaryIncome: 100,
-    propertyTaxes: 8200, insurance: 3600, utilities: 12000, internet: 1200,
-    cleaning: 4800, houseServices: 2400, management: 8, maintenance: 5, capex: 3,
-    purchasePrice: 425000, closingCosts: 12000, capitalRenovationBudget: 65000,
-    capitalFurnitureBudget: 18000, otherAcquisitionCosts: 3500, contingency: 10,
-  });
+test('cash purchase calculates revenue, renovation-only contingency, expenses, and return', () => {
+  const result = calculateDeal(base);
+  assert.equal(result.scheduledMonthlyRoomRent, 7700);
   assert.equal(result.grossMonthlyRevenue, 7800);
-  assert.equal(result.grossAnnualRevenue, 93600);
-  assert.ok(result.effectiveRevenue > 85000 && result.effectiveRevenue < 87000);
-  assert.ok(result.annualOperatingExpenses > 45000);
-  assert.ok(result.annualCashFlow > 39000);
-  assert.ok(result.returnOnCashDeployed > 7);
+  assert.equal(result.contingencyAmount, 6500);
+  assert.equal(result.annualDebtService, 0);
+  assert.equal(result.annualCashFlowAfterDebt, result.annualCashFlowBeforeDebt);
+  assert.equal(result.totalCashDeployed, 530000);
+  assert.ok(result.returnBeforeDebt > 7);
 });
 
-test('return stoplight follows the preserved thresholds', () => {
+test('financing uses amortized P&I without double-counting taxes or insurance', () => {
+  const result = calculateDeal({ ...base, purchaseMethod: 'financed', downPayment: 85000, loanAmount: 340000, interestRate: 7, amortizationYears: 30, piOverrideEnabled: 'no' });
+  assert.ok(result.monthlyPI > 2200 && result.monthlyPI < 2300);
+  assert.equal(result.fixedExpenses, 32200);
+  assert.equal(result.annualCashFlowAfterDebt, result.annualCashFlowBeforeDebt - result.annualDebtService);
+  assert.equal(result.totalCashDeployed, 190000);
+  assert.equal(monthlyPrincipalInterest(0, 7, 30), 0);
+});
+
+test('known P&I override replaces calculated debt service exactly once', () => {
+  const result = calculateDeal({ ...base, purchaseMethod: 'financed', downPayment: 85000, loanAmount: 340000, interestRate: 7, amortizationYears: 30, piOverrideEnabled: 'yes', monthlyPIOverride: 2500 });
+  assert.equal(result.monthlyPI, 2500);
+  assert.equal(result.annualDebtService, 30000);
+  assert.equal(result.annualCashFlowAfterDebt, result.annualCashFlowBeforeDebt - 30000);
+});
+
+test('individual room rents replace average rent and occupancy is the only vacancy adjustment', () => {
+  const result = calculateDeal({ ...base, roomRents: [900, 950, 1000, 1050, 1100, 1150, 1200], vacancyGap: 90, averageStay: 2 });
+  assert.equal(result.scheduledMonthlyRoomRent, 7350);
+  assert.equal(result.averageMonthlyRent, 1050);
+  assert.equal(result.effectiveRevenue, 7350 * 12 * .92 + 1200);
+  const diagnosticsChanged = calculateDeal({ ...base, roomRents: [900, 950, 1000, 1050, 1100, 1150, 1200], vacancyGap: 1, averageStay: 24 });
+  assert.equal(result.effectiveRevenue, diagnosticsChanged.effectiveRevenue);
+});
+
+test('occupancy, marketing mode, and timeline flow through calculations', () => {
+  const lowerOccupancy = calculateDeal({ ...base, occupancy: 80 });
+  const percentMarketing = calculateDeal({ ...base, marketingMode: 'percent', marketingPercent: 3 });
+  const delayed = calculateDeal({ ...base, renovationMonths: 5, leaseUpMonths: 4, stabilizationMonth: 9 });
+  assert.ok(lowerOccupancy.effectiveRevenue < calculateDeal(base).effectiveRevenue);
+  assert.equal(percentMarketing.marketingExpense, percentMarketing.effectiveRevenue * .03);
+  assert.ok(delayed.year1CashFlow < delayed.stabilizedAnnualCashFlow);
+});
+
+test('transparent rules, dynamic scenarios, tooltips, and editable evidence exist', async () => {
+  const script = await read('calculator.js');
+  for (const phrase of ['Shared Space Impact', 'does not reduce revenue mathematically', 'residents per bathroom', 'Break-even occupancy is', 'data-anchor-rating', 'Why it matters', 'User Confirmed', 'Enter Rooms Individually']) assert.match(script, new RegExp(phrase));
+  assert.match(script, /`\$\{rooms\}-Bedroom Coliving`/);
+  for (const key of ['renovationContingency', 'sharedSpaceImpact', 'occupancy', 'vacancyGap', 'averageStay', 'effectiveRevenue', 'management', 'maintenance', 'capex', 'breakEvenRent', 'breakEvenOccupancy', 'beforeDebt', 'afterDebt', 'stabilization']) assert.match(script, new RegExp(`${key}:`));
+});
+
+test('return stoplight thresholds and responsive layouts remain intact', async () => {
+  const css = await read('styles.css');
   assert.equal(returnBand(20).label, 'Green');
   assert.equal(returnBand(19.99).label, 'Yellow');
   assert.equal(returnBand(5).label, 'Yellow');
   assert.equal(returnBand(4.99).label, 'Red');
-});
-
-test('scenario controls and responsive layouts are represented', async () => {
-  const script = await read('calculator.js');
-  const css = await read('styles.css');
-  assert.match(script, /Traditional LTR/);
-  assert.match(script, /5-Bedroom Coliving/);
-  assert.match(script, /7-Bedroom Coliving/);
-  assert.match(script, /scenario-\$\{i\}-\$\{key\}/);
   assert.match(css, /@media \(max-width: 980px\)/);
   assert.match(css, /@media \(max-width: 640px\)/);
-});
-
-test('existing Excel product and current site navigation remain intact', async () => {
-  const html = await read('calculator.html');
-  assert.match(html, /Get the Excel Calculator/);
-  assert.match(html, /https:\/\/blueprint127\.gumroad\.com\/l\/uuamc/);
-  for (const label of ['Home','Approach','Operator Insights','Calculator','Contact','Get the Book']) assert.match(html, new RegExp(label));
+  assert.match(css, /\.anchor-evidence/);
 });

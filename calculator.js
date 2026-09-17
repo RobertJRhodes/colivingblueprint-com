@@ -1,44 +1,99 @@
 const MOCK_PROPERTY = {
   address: '1847 Westhaven Drive, Houston, TX 77084', listPrice: 425000,
-  existingBedrooms: 3, existingBathrooms: 2, squareFeet: 2184, yearBuilt: 2019,
-  daysOnMarket: 22, propertyType: 'Single-family residence', hoa: 'None reported',
-  annualPropertyTax: 8200, lastSalePrice: 395000, lastSaleDate: 'May 18, 2022', parking: '2-car garage',
+  existingBedrooms: 3, existingBathrooms: 2, squareFeet: 2184, lotSize: 7200,
+  stories: 2, yearBuilt: 2019, daysOnMarket: 22, propertyType: 'Single-family residence',
+  hoa: 'None reported', annualPropertyTax: 8200, lastSalePrice: 395000,
+  lastSaleDate: 'May 18, 2022', parking: '2-car garage',
 };
 
 const DEFAULTS = {
   existingBedrooms: 3, targetBedrooms: 7, existingBathrooms: 2, targetBathrooms: 3,
-  parkingCapacity: 4, renovationBudget: 65000, furnitureBudget: 18000, contingency: 10,
-  commonAreaImpact: 'Moderate', legalBedrooms: 7, monthlyRent: 1100, occupancy: 92,
-  ancillaryIncome: 100, vacancyGap: 14, averageStay: 12, propertyTaxes: 8200,
-  insurance: 3600, utilities: 12000, internet: 1200, cleaning: 4800, houseServices: 2400,
-  management: 8, maintenance: 5, capex: 3, purchasePrice: 425000, closingCosts: 12000,
-  capitalRenovationBudget: 65000, capitalFurnitureBudget: 18000, otherAcquisitionCosts: 3500,
+  parkingCapacity: 4, renovationBudget: 65000, furnitureBudget: 18000,
+  renovationContingency: 10, sharedSpaceImpact: 'Moderate', legalBedrooms: 7,
+  rentEntryMode: 'average', monthlyRent: 1100, occupancy: 92, ancillaryIncome: 100,
+  vacancyGap: 14, averageStay: 12, propertyTaxes: 8200, insurance: 3600,
+  utilities: 12000, internet: 1200, cleaning: 4800, houseServices: 2400,
+  management: 8, maintenance: 5, capex: 3, marketingMode: 'annual',
+  marketingAnnual: 1800, marketingPercent: 0, purchaseMethod: 'cash', purchasePrice: 425000,
+  downPayment: 85000, loanAmount: 340000, interestRate: 7, amortizationYears: 30,
+  loanTermYears: 30, piOverrideEnabled: 'no', monthlyPIOverride: 2262,
+  closingCosts: 12000, otherAcquisitionCosts: 3500, renovationMonths: 3,
+  leaseUpMonths: 4, stabilizationMonth: 7,
+};
+
+const uiState = {
+  roomRents: Array(DEFAULTS.targetBedrooms).fill(DEFAULTS.monthlyRent),
+  propertyEditing: false, propertyConfirmed: false, stabilizationAuto: true,
+  scenarioRooms: [1, 5, 7], anchorRatings: ['Strong', 'Strong', 'Needs Review', 'Strong'],
 };
 
 const money = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value) || 0);
 const percent = (value) => `${(Number(value) || 0).toFixed(1)}%`;
 const num = (value) => Number(value) || 0;
 
+export function monthlyPrincipalInterest(principal, annualRate, amortizationYears) {
+  const balance = num(principal);
+  const periods = Math.max(1, num(amortizationYears) * 12);
+  const rate = num(annualRate) / 100 / 12;
+  if (!balance) return 0;
+  return rate ? balance * rate * (1 + rate) ** periods / ((1 + rate) ** periods - 1) : balance / periods;
+}
+
 export function calculateDeal(values) {
   const rooms = num(values.legalBedrooms || values.targetBedrooms);
   const occupancyRate = num(values.occupancy) / 100;
-  const grossMonthlyRevenue = rooms * num(values.monthlyRent) + num(values.ancillaryIncome);
+  const scheduledMonthlyRoomRent = Array.isArray(values.roomRents) && values.roomRents.length
+    ? values.roomRents.slice(0, rooms).reduce((sum, rent) => sum + num(rent), 0)
+    : rooms * num(values.monthlyRent);
+  const averageMonthlyRent = rooms ? scheduledMonthlyRoomRent / rooms : 0;
+  const grossMonthlyRevenue = scheduledMonthlyRoomRent + num(values.ancillaryIncome);
   const grossAnnualRevenue = grossMonthlyRevenue * 12;
-  const effectiveRevenue = rooms * num(values.monthlyRent) * 12 * occupancyRate + num(values.ancillaryIncome) * 12;
-  const fixedExpenses = ['propertyTaxes','insurance','utilities','internet','cleaning','houseServices'].reduce((sum, key) => sum + num(values[key]), 0);
-  const variableRate = (num(values.management) + num(values.maintenance) + num(values.capex)) / 100;
-  const annualOperatingExpenses = fixedExpenses + effectiveRevenue * variableRate;
-  const annualCashFlow = effectiveRevenue - annualOperatingExpenses;
-  const renovationCapital = num(values.capitalRenovationBudget ?? values.renovationBudget);
-  const furnitureCapital = num(values.capitalFurnitureBudget ?? values.furnitureBudget);
-  const contingencyAmount = renovationCapital * num(values.contingency) / 100;
-  const totalCashDeployed = num(values.purchasePrice) + num(values.closingCosts) + renovationCapital + furnitureCapital + num(values.otherAcquisitionCosts) + contingencyAmount;
-  const returnOnCashDeployed = totalCashDeployed ? annualCashFlow / totalCashDeployed * 100 : 0;
-  const contribution = Math.max(0.01, 1 - variableRate);
-  const breakEvenRent = rooms && occupancyRate ? Math.max(0, (fixedExpenses / contribution - num(values.ancillaryIncome) * 12) / (rooms * 12 * occupancyRate)) : 0;
-  const roomRevenueAtFullOccupancy = rooms * num(values.monthlyRent) * 12;
-  const breakEvenOccupancy = roomRevenueAtFullOccupancy ? Math.max(0, Math.min(100, (fixedExpenses / contribution - num(values.ancillaryIncome) * 12) / roomRevenueAtFullOccupancy * 100)) : 0;
-  return { rooms, grossMonthlyRevenue, grossAnnualRevenue, effectiveRevenue, fixedExpenses, variableRate, annualOperatingExpenses, annualCashFlow, contingencyAmount, totalCashDeployed, returnOnCashDeployed, breakEvenRent, breakEvenOccupancy };
+  const effectiveRevenue = scheduledMonthlyRoomRent * 12 * occupancyRate + num(values.ancillaryIncome) * 12;
+  const fixedExpenses = ['propertyTaxes', 'insurance', 'utilities', 'internet', 'cleaning', 'houseServices']
+    .reduce((sum, key) => sum + num(values[key]), 0);
+  const reserveRate = (num(values.management) + num(values.maintenance) + num(values.capex)) / 100;
+  const marketingExpense = values.marketingMode === 'percent'
+    ? effectiveRevenue * num(values.marketingPercent) / 100 : num(values.marketingAnnual);
+  const annualOperatingExpenses = fixedExpenses + effectiveRevenue * reserveRate + marketingExpense;
+  const annualCashFlowBeforeDebt = effectiveRevenue - annualOperatingExpenses;
+  const renovationCapital = num(values.renovationBudget);
+  const furnitureCapital = num(values.furnitureBudget);
+  const contingencyAmount = renovationCapital * num(values.renovationContingency) / 100;
+  const financed = values.purchaseMethod === 'financed';
+  const purchasePrice = num(values.purchasePrice);
+  const downPayment = financed ? num(values.downPayment) : purchasePrice;
+  const loanAmount = financed ? num(values.loanAmount || Math.max(0, purchasePrice - downPayment)) : 0;
+  const monthlyPI = financed
+    ? (values.piOverrideEnabled === 'yes' ? num(values.monthlyPIOverride) : monthlyPrincipalInterest(loanAmount, values.interestRate, values.amortizationYears)) : 0;
+  const annualDebtService = monthlyPI * 12;
+  const annualCashFlowAfterDebt = annualCashFlowBeforeDebt - annualDebtService;
+  const totalCashDeployed = downPayment + num(values.closingCosts) + renovationCapital + furnitureCapital + num(values.otherAcquisitionCosts) + contingencyAmount;
+  const returnBeforeDebt = totalCashDeployed ? annualCashFlowBeforeDebt / totalCashDeployed * 100 : 0;
+  const returnAfterDebt = totalCashDeployed ? annualCashFlowAfterDebt / totalCashDeployed * 100 : 0;
+  const contribution = Math.max(0.01, 1 - reserveRate - (values.marketingMode === 'percent' ? num(values.marketingPercent) / 100 : 0));
+  const annualFixedWithMarketing = fixedExpenses + (values.marketingMode === 'annual' ? marketingExpense : 0);
+  const breakEvenRent = rooms && occupancyRate ? Math.max(0, (annualFixedWithMarketing / contribution - num(values.ancillaryIncome) * 12) / (rooms * 12 * occupancyRate)) : 0;
+  const roomRevenueAtFullOccupancy = scheduledMonthlyRoomRent * 12;
+  const breakEvenOccupancy = roomRevenueAtFullOccupancy ? Math.max(0, Math.min(100, (annualFixedWithMarketing / contribution - num(values.ancillaryIncome) * 12) / roomRevenueAtFullOccupancy * 100)) : 0;
+  const stabilizationMonth = Math.max(1, Math.min(12, num(values.stabilizationMonth)));
+  const renovationMonths = Math.max(0, num(values.renovationMonths));
+  const leaseUpMonths = Math.max(0, num(values.leaseUpMonths));
+  const operatingMonths = Math.max(0, 12 - renovationMonths);
+  const stabilizedMonths = Math.max(0, 13 - stabilizationMonth);
+  const leaseUpOperatingMonths = Math.max(0, operatingMonths - stabilizedMonths);
+  const leaseUpFactor = leaseUpMonths ? 0.5 : 1;
+  const year1Revenue = effectiveRevenue / 12 * (stabilizedMonths + leaseUpOperatingMonths * leaseUpFactor);
+  const year1OperatingExpenses = annualOperatingExpenses * operatingMonths / 12;
+  const year1DebtService = annualDebtService;
+  const year1CashFlow = year1Revenue - year1OperatingExpenses - year1DebtService;
+  return {
+    rooms, scheduledMonthlyRoomRent, averageMonthlyRent, grossMonthlyRevenue, grossAnnualRevenue,
+    effectiveRevenue, fixedExpenses, reserveRate, marketingExpense, annualOperatingExpenses,
+    annualCashFlowBeforeDebt, financed, downPayment, loanAmount, monthlyPI, annualDebtService,
+    annualCashFlowAfterDebt, contingencyAmount, totalCashDeployed, returnBeforeDebt,
+    returnAfterDebt, breakEvenRent, breakEvenOccupancy, stabilizationMonth, year1CashFlow,
+    stabilizedAnnualCashFlow: financed ? annualCashFlowAfterDebt : annualCashFlowBeforeDebt,
+  };
 }
 
 export function returnBand(value) {
@@ -47,137 +102,264 @@ export function returnBand(value) {
   return { label: 'Red', className: 'return-red', note: 'Below 5%' };
 }
 
-const field = (key, label, type = 'number', suffix = '', options = '') => `<label class="calc-field"><span>${label}</span>${type === 'select' ? `<select name="${key}">${options}</select>` : `<span class="input-shell"><input name="${key}" type="${type}" value="${DEFAULTS[key]}" ${type === 'number' ? 'step="any"' : ''}>${suffix ? `<small>${suffix}</small>` : ''}</span>`}</label>`;
+const TIP = {
+  renovationContingency: 'Additional capital reserved for construction overruns, change orders, unexpected conditions, and scope adjustments.',
+  sharedSpaceImpact: 'How much usable shared/common space is lost when creating the proposed bedroom count.',
+  occupancy: 'The percentage of total available room-rental time expected to be occupied during the modeled year.',
+  vacancyGap: 'Average number of days a room remains vacant between one resident leaving and the next resident beginning occupancy.',
+  averageStay: 'Average length of occupancy across all rented rooms.',
+  effectiveRevenue: 'Rooms × monthly rent × 12 × occupancy, plus annual ancillary income. Individual mode uses the sum of room rents.',
+  management: 'Operating compensation modeled as a percentage of effective revenue.',
+  maintenance: 'Ongoing maintenance allowance modeled as a percentage of effective revenue.',
+  capex: 'Ongoing reserve for future capital replacements, separate from renovation contingency.',
+  breakEvenRent: 'Average monthly room rent required to cover modeled operating costs at the selected occupancy.',
+  breakEvenOccupancy: 'Occupancy required for modeled room revenue to cover operating costs.',
+  beforeDebt: 'Cash flow after operating expenses but before principal and interest.',
+  afterDebt: 'Cash flow after operating expenses and principal and interest. Taxes and insurance remain operating costs.',
+  stabilization: 'The month when the property is expected to reach the modeled stabilized occupancy and operations.',
+};
 
-function propertyCard(label, value, status = 'Imported') {
-  return `<article class="property-fact"><div><span>${label}</span><strong>${value}</strong></div><small class="provenance ${status === 'Needs Verification' ? 'verify' : ''}">${status}</small></article>`;
-}
+const info = (text) => `<span class="info-tip" tabindex="0" aria-label="More information: ${text}">i<span role="tooltip">${text}</span></span>`;
+const field = (key, label, type = 'number', suffix = '', options = '', tip = '') => `<label class="calc-field"><span>${label}${tip ? info(tip) : ''}</span>${type === 'select' ? `<select name="${key}">${options}</select>` : `<span class="input-shell"><input name="${key}" type="${type}" value="${DEFAULTS[key]}" ${type === 'number' ? 'step="any"' : ''}>${suffix ? `<small>${suffix}</small>` : ''}</span>`}</label>`;
+const outputCard = (label, value, note = '', tip = '') => `<article class="output-card"><span>${label}${tip ? info(tip) : ''}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</article>`;
+const pressureCard = (label, status, explanation) => `<article class="pressure-card"><div><h3>${label}</h3><span class="status-badge status-${status.toLowerCase().replace(' ', '-')}">${status}</span></div><p>${explanation}</p></article>`;
 
-function outputCard(label, value, note = '') {
-  return `<article class="output-card"><span>${label}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</article>`;
-}
-
-function pressureCard(label, status, explanation) {
-  const slug = status.toLowerCase().replace(' ', '-');
-  return `<article class="pressure-card"><div><h3>${label}</h3><span class="status-badge status-${slug}">${status}</span></div><p>${explanation}</p></article>`;
+function propertyCard(key, label, value, type = 'text', status = 'Imported') {
+  const displayed = type === 'money' ? money(value) : type === 'number' ? num(value).toLocaleString() : value;
+  const inputType = type === 'text' ? 'text' : 'number';
+  return `<article class="property-fact" data-property="${key}"><div><span>${label}</span><strong>${displayed}</strong><input aria-label="Edit ${label}" name="property-${key}" type="${inputType}" value="${value}" ${uiState.propertyEditing ? '' : 'hidden'}></div><small class="provenance ${status === 'Needs Verification' ? 'verify' : ''}">${uiState.propertyConfirmed && status !== 'Needs Verification' ? 'User Confirmed' : status}</small></article>`;
 }
 
 function readValues() {
   const values = { ...DEFAULTS };
-  document.querySelectorAll('.calculator-workspace [name]').forEach((input) => { values[input.name] = input.type === 'number' ? num(input.value) : input.value; });
+  document.querySelectorAll('.calculator-workspace [name]').forEach((input) => {
+    values[input.name] = input.type === 'number' ? num(input.value) : input.value;
+  });
+  values.roomRents = values.rentEntryMode === 'individual' ? uiState.roomRents.slice(0, Math.max(0, num(values.targetBedrooms))) : null;
+  values.legalBedrooms = Math.min(num(values.legalBedrooms), num(values.targetBedrooms));
   return values;
 }
 
+function syncRoomRents(count, fallback) {
+  const target = Math.max(0, Math.round(num(count)));
+  while (uiState.roomRents.length < target) uiState.roomRents.push(num(fallback));
+  if (uiState.roomRents.length > target) uiState.roomRents.length = target;
+}
+
+function renderRoomRentFields(values) {
+  const host = document.querySelector('#individual-room-rents');
+  if (!host) return;
+  syncRoomRents(values.targetBedrooms, values.monthlyRent);
+  host.hidden = values.rentEntryMode !== 'individual';
+  host.innerHTML = values.rentEntryMode === 'individual' ? `<p class="room-rent-heading">Individual monthly room rents</p><div class="room-rent-grid">${uiState.roomRents.map((rent, index) => `<label class="calc-field"><span>Room ${index + 1}</span><span class="input-shell"><input name="roomRent-${index}" data-room-rent="${index}" type="number" min="0" step="any" value="${rent}"><small>$</small></span></label>`).join('')}</div>` : '';
+}
+
 function scenarioMetrics(base, rooms, rent, occupancy, isLtr = false) {
-  const scenario = { ...base, legalBedrooms: rooms, targetBedrooms: rooms, monthlyRent: rent, occupancy, ancillaryIncome: isLtr ? 0 : base.ancillaryIncome };
-  if (isLtr) {
-    scenario.renovationBudget = 0; scenario.furnitureBudget = 0; scenario.capitalRenovationBudget = 0; scenario.capitalFurnitureBudget = 0; scenario.contingency = 0;
-    scenario.utilities = 0; scenario.internet = 0; scenario.cleaning = 0; scenario.houseServices = 1200;
-  }
+  const scenario = { ...base, roomRents: null, legalBedrooms: rooms, targetBedrooms: rooms, monthlyRent: rent, occupancy, ancillaryIncome: isLtr ? 0 : base.ancillaryIncome };
+  if (isLtr) Object.assign(scenario, { renovationBudget: 0, furnitureBudget: 0, renovationContingency: 0, utilities: 0, internet: 0, cleaning: 0, houseServices: 1200 });
   return calculateDeal(scenario);
 }
 
 function render() {
+  const currentRoomInputs = document.querySelectorAll('[data-room-rent]');
+  currentRoomInputs.forEach((input) => { uiState.roomRents[num(input.dataset.roomRent)] = num(input.value); });
   const values = readValues();
+  syncRoomRents(values.targetBedrooms, values.monthlyRent);
+  if (uiState.stabilizationAuto) values.stabilizationMonth = Math.min(12, Math.max(1, num(values.renovationMonths) + num(values.leaseUpMonths)));
+  const stabilizationInput = document.querySelector('[name="stabilizationMonth"]');
+  if (stabilizationInput && uiState.stabilizationAuto) stabilizationInput.value = values.stabilizationMonth;
   const result = calculateDeal(values);
+  renderRoomRentFields(values);
+  const averageInput = document.querySelector('[name="monthlyRent"]');
+  if (averageInput) { averageInput.disabled = values.rentEntryMode === 'individual'; if (values.rentEntryMode === 'individual') averageInput.value = result.averageMonthlyRent.toFixed(0); }
+
   document.querySelector('#revenue-outputs').innerHTML = [
-    outputCard('Gross Monthly Revenue', money(result.grossMonthlyRevenue)),
+    outputCard('Total Scheduled Monthly Room Rent', money(result.scheduledMonthlyRoomRent)),
+    outputCard('Average Monthly Rent Per Room', money(result.averageMonthlyRent)),
     outputCard('Gross Annual Revenue', money(result.grossAnnualRevenue)),
-    outputCard('Effective Revenue After Occupancy', money(result.effectiveRevenue)),
+    outputCard('Effective Revenue After Occupancy', money(result.effectiveRevenue), 'Occupancy is the only vacancy adjustment', TIP.effectiveRevenue),
   ].join('');
   document.querySelector('#cost-outputs').innerHTML = [
+    outputCard('Marketing / Placement Fees', money(result.marketingExpense)),
     outputCard('Annual Operating Expenses', money(result.annualOperatingExpenses)),
-    outputCard('Adjusted NOI', money(result.annualCashFlow), 'Before debt service'),
-    outputCard('Annual Cash Flow Before Debt Service', money(result.annualCashFlow)),
+    outputCard('Annual Cash Flow Before Debt Service', money(result.annualCashFlowBeforeDebt), 'Taxes and insurance included once', TIP.beforeDebt),
   ].join('');
   document.querySelector('#capital-outputs').innerHTML = [
-    outputCard('Renovation Contingency', money(result.contingencyAmount)),
+    outputCard('Renovation Contingency', money(result.contingencyAmount), 'Applied only to renovation'),
+    outputCard('Loan Amount', result.financed ? money(result.loanAmount) : 'Cash purchase'),
+    outputCard('Monthly Principal & Interest', result.financed ? money(result.monthlyPI) : 'Not applicable'),
     outputCard('Total Cash Deployed', money(result.totalCashDeployed)),
-    outputCard('Debt Service', 'Not modeled', 'Kept separate in this prototype'),
+    outputCard('Annual Cash Flow After Debt Service', money(result.annualCashFlowAfterDebt), result.financed ? 'Principal and interest deducted once' : 'Same as before-debt cash flow for cash purchase', TIP.afterDebt),
+    outputCard('Return on Cash Deployed Before Debt Service', percent(result.returnBeforeDebt), '', TIP.beforeDebt),
+    outputCard('Return on Cash Invested After Debt Service', result.financed ? percent(result.returnAfterDebt) : 'Not applicable', '', TIP.afterDebt),
+  ].join('');
+  document.querySelector('#timeline-outputs').innerHTML = [
+    outputCard('Year 1 Cash Flow', money(result.year1CashFlow), 'Reflects renovation and modeled lease-up'),
+    outputCard('Stabilized Annual Cash Flow', money(result.stabilizedAnnualCashFlow), 'Annualized stabilized performance'),
+    outputCard('Stabilization Month', `Month ${result.stabilizationMonth}`, 'Editable; initially derived from renovation + lease-up', TIP.stabilization),
   ].join('');
 
-  const bathRatio = values.targetBathrooms ? values.legalBedrooms / values.targetBathrooms : 99;
-  const parkingFit = values.parkingCapacity >= Math.ceil(values.legalBedrooms / 2) ? ['Strong','Parking capacity supports the current room plan.'] : ['Needs Review','Confirm parking rules and resident vehicle demand.'];
+  const bathRatio = values.targetBathrooms ? result.rooms / num(values.targetBathrooms) : 99;
+  const parkingStatus = num(values.parkingCapacity) >= result.rooms ? 'Strong' : num(values.parkingCapacity) >= Math.ceil(result.rooms / 2) ? 'Needs Review' : 'Weak';
+  const marginStatus = result.breakEvenOccupancy <= 70 ? 'Strong' : result.breakEvenOccupancy <= 85 ? 'Needs Review' : 'Weak';
   document.querySelector('#pressure-grid').innerHTML = [
-    pressureCard('Anchor Fit','Strong','The mocked Houston market supports a plausible shared-housing use case.'),
-    pressureCard('Layout Fit', values.legalBedrooms <= values.targetBedrooms ? 'Strong' : 'Needs Review','Legal-room assumptions align with the current conversion plan.'),
-    pressureCard('Parking Fit',...parkingFit),
-    pressureCard('Bath Capacity', bathRatio <= 2.5 ? 'Strong' : 'Weak', `${bathRatio.toFixed(1)} residents per modeled bathroom.`),
-    pressureCard('Conversion Complexity', values.commonAreaImpact === 'Significant' ? 'Weak' : values.commonAreaImpact === 'Moderate' ? 'Needs Review' : 'Strong', `${values.commonAreaImpact} impact to shared common areas.`),
-    pressureCard('Operating Burden', values.legalBedrooms >= 7 ? 'Needs Review' : 'Strong','More rooms increase turnover, service, and coordination requirements.'),
-    pressureCard('Margin of Safety', result.returnOnCashDeployed >= 20 ? 'Strong' : result.returnOnCashDeployed >= 5 ? 'Needs Review' : 'Weak', `${percent(result.returnOnCashDeployed)} annual return on cash deployed before debt service.`),
+    pressureCard('Anchor Fit', uiState.anchorRatings[0], `City evidence is currently interpreted as ${uiState.anchorRatings[0].toLowerCase()}; operator confirmation is required.`),
+    pressureCard('Layout Fit', result.rooms <= num(values.targetBedrooms) ? 'Strong' : 'Needs Review', `${result.rooms} likely legal rooms are modeled against a ${num(values.targetBedrooms)}-room target.`),
+    pressureCard('Parking Fit', parkingStatus, `${result.rooms} modeled rooms with ${num(values.parkingCapacity)} available parking spaces.`),
+    pressureCard('Bath Capacity', bathRatio <= 2.5 ? 'Strong' : bathRatio <= 3.5 ? 'Needs Review' : 'Weak', `${bathRatio.toFixed(1)} modeled residents per bathroom.`),
+    pressureCard('Conversion Complexity', values.sharedSpaceImpact === 'Significant' ? 'Weak' : values.sharedSpaceImpact === 'Moderate' ? 'Needs Review' : 'Strong', `${values.sharedSpaceImpact} shared-space impact; this qualitative judgment does not reduce revenue mathematically.`),
+    pressureCard('Operating Burden', result.rooms >= 9 ? 'Weak' : result.rooms >= 7 ? 'Needs Review' : 'Strong', `${result.rooms} rooms require ${result.rooms >= 7 ? 'more' : 'moderate'} turnover, service, and coordination capacity.`),
+    pressureCard('Margin of Safety', marginStatus, `Break-even occupancy is ${percent(result.breakEvenOccupancy)}, ${result.breakEvenOccupancy <= 70 ? 'leaving a strong' : result.breakEvenOccupancy <= 85 ? 'leaving a limited' : 'leaving a weak'} occupancy cushion.`),
   ].join('');
 
-  const scenarioInputs = [
-    { label:'Traditional LTR', rooms:1, rent:2900, occupancy:95, ltr:true },
-    { label:'5-Bedroom Coliving', rooms:5, rent:1050, occupancy:90 },
-    { label:'7-Bedroom Coliving', rooms:7, rent:1100, occupancy:92 },
+  const defaults = [
+    { label: 'Traditional LTR', rooms: 1, rent: 2900, occupancy: 95, ltr: true },
+    { rooms: uiState.scenarioRooms[1], rent: 1050, occupancy: 90 },
+    { rooms: uiState.scenarioRooms[2], rent: 1100, occupancy: 92 },
   ];
-  const scenarios = scenarioInputs.map((s, index) => {
-    const rooms = num(document.querySelector(`[name="scenario-${index}-rooms"]`)?.value || s.rooms);
-    const rent = num(document.querySelector(`[name="scenario-${index}-rent"]`)?.value || s.rent);
-    const occupancy = num(document.querySelector(`[name="scenario-${index}-occupancy"]`)?.value || s.occupancy);
-    return { ...s, rooms, rent, occupancy, result: scenarioMetrics(values, rooms, rent, occupancy, s.ltr) };
+  const scenarios = defaults.map((scenario, index) => {
+    const rooms = num(document.querySelector(`[name="scenario-${index}-rooms"]`)?.value || scenario.rooms);
+    const rent = num(document.querySelector(`[name="scenario-${index}-rent"]`)?.value || scenario.rent);
+    const occupancy = num(document.querySelector(`[name="scenario-${index}-occupancy"]`)?.value || scenario.occupancy);
+    if (index) uiState.scenarioRooms[index] = rooms;
+    return { ...scenario, label: index ? `${rooms}-Bedroom Coliving` : scenario.label, rooms, rent, occupancy, result: scenarioMetrics(values, rooms, rent, occupancy, scenario.ltr) };
   });
-  const editable = (key, suffix = '') => scenarios.map((s, i) => `<td><span class="table-input"><input name="scenario-${i}-${key}" type="number" value="${s[key]}" aria-label="${s.label} ${key}">${suffix}</span></td>`).join('');
-  const metricRow = (label, formatter) => `<tr><th scope="row">${label}</th>${scenarios.map((s) => `<td>${formatter(s.result, s)}</td>`).join('')}</tr>`;
+  document.querySelector('#scenario-col-1').textContent = scenarios[1].label;
+  document.querySelector('#scenario-col-2').textContent = scenarios[2].label;
+  const editable = (key, suffix = '') => scenarios.map((scenario, index) => `<td><span class="table-input"><input name="scenario-${index}-${key}" type="number" value="${scenario[key]}" aria-label="${scenario.label} ${key}">${suffix}</span></td>`).join('');
+  const metricRow = (label, formatter) => `<tr><th scope="row">${label}</th>${scenarios.map((scenario) => `<td>${formatter(scenario.result, scenario)}</td>`).join('')}</tr>`;
   document.querySelector('#scenario-body').innerHTML = [
     `<tr class="scenario-edit-row"><th scope="row">Rooms / units</th>${editable('rooms')}</tr>`,
-    `<tr class="scenario-edit-row"><th scope="row">Monthly rent</th>${editable('rent','$')}</tr>`,
-    `<tr class="scenario-edit-row"><th scope="row">Occupancy</th>${editable('occupancy','%')}</tr>`,
+    `<tr class="scenario-edit-row"><th scope="row">Monthly rent</th>${editable('rent', '$')}</tr>`,
+    `<tr class="scenario-edit-row"><th scope="row">Occupancy</th>${editable('occupancy', '%')}</tr>`,
     metricRow('Total Cash Required', (r) => money(r.totalCashDeployed)),
     metricRow('Gross Annual Revenue', (r) => money(r.grossAnnualRevenue)),
     metricRow('Annual Operating Expenses', (r) => money(r.annualOperatingExpenses)),
-    metricRow('Annual Cash Flow', (r) => money(r.annualCashFlow)),
-    metricRow('Return on Cash Deployed', (r) => percent(r.returnOnCashDeployed)),
+    metricRow('Cash Flow Before Debt', (r) => money(r.annualCashFlowBeforeDebt)),
+    metricRow('Cash Flow After Debt', (r) => money(r.annualCashFlowAfterDebt)),
+    metricRow('Return After Debt', (r) => r.financed ? percent(r.returnAfterDebt) : percent(r.returnBeforeDebt)),
     metricRow('Break-even Rent Per Room', (r) => money(r.breakEvenRent)),
     metricRow('Break-even Occupancy', (r) => percent(r.breakEvenOccupancy)),
     `<tr><th scope="row">Operating Burden</th><td>Lower</td><td>Moderate</td><td>Higher</td></tr>`,
   ].join('');
 
+  const displayedReturn = result.financed ? result.returnAfterDebt : result.returnBeforeDebt;
   document.querySelector('#summary-grid').innerHTML = [
     outputCard('Total Cash Deployed', money(result.totalCashDeployed)), outputCard('Gross Annual Revenue', money(result.grossAnnualRevenue)),
-    outputCard('Annual Operating Expenses', money(result.annualOperatingExpenses)), outputCard('Annual Cash Flow', money(result.annualCashFlow)),
-    outputCard('Return on Cash Deployed', percent(result.returnOnCashDeployed)), outputCard('Break-even Rent Per Room', money(result.breakEvenRent)),
-    outputCard('Break-even Occupancy', percent(result.breakEvenOccupancy)),
+    outputCard('Annual Operating Expenses', money(result.annualOperatingExpenses)), outputCard('Annual Cash Flow Before Debt Service', money(result.annualCashFlowBeforeDebt), '', TIP.beforeDebt),
+    outputCard('Annual Cash Flow After Debt Service', money(result.annualCashFlowAfterDebt), '', TIP.afterDebt), outputCard('Year 1 Cash Flow', money(result.year1CashFlow)),
+    outputCard('Stabilized Annual Cash Flow', money(result.stabilizedAnnualCashFlow)), outputCard('Stabilization Month', `Month ${result.stabilizationMonth}`, '', TIP.stabilization),
+    outputCard(result.financed ? 'Return on Cash Invested After Debt Service' : 'Return on Cash Deployed Before Debt Service', percent(displayedReturn)),
+    outputCard('Break-even Rent Per Room', money(result.breakEvenRent), '', TIP.breakEvenRent), outputCard('Break-even Occupancy', percent(result.breakEvenOccupancy), '', TIP.breakEvenOccupancy),
   ].join('');
-  const band = returnBand(result.returnOnCashDeployed);
+  const band = returnBand(displayedReturn);
   document.querySelector('#return-callout').className = `return-callout ${band.className}`;
-  document.querySelector('#return-callout').innerHTML = `<span>${band.label} return band</span><strong>${percent(result.returnOnCashDeployed)}</strong><small>${band.note} · Annual return on cash deployed before debt service</small>`;
+  document.querySelector('#return-callout').innerHTML = `<span>${band.label} return band</span><strong>${percent(displayedReturn)}</strong><small>${band.note} · ${result.financed ? 'After debt service' : 'Before debt service'}</small>`;
+  updateConditionalFields(values);
+}
+
+function anchorCard(title, rating, fact, source, freshness, why, index) {
+  return `<article class="anchor-evidence"><div class="anchor-evidence-head"><h3>${title}</h3><label><span>Interpretation</span><select data-anchor-rating="${index}"><option${rating === 'Strong' ? ' selected' : ''}>Strong</option><option${rating === 'Needs Review' ? ' selected' : ''}>Needs Review</option><option${rating === 'Weak' ? ' selected' : ''}>Weak</option></select></label></div><dl><div><dt>Fact</dt><dd>${fact}</dd></div><div><dt>Source</dt><dd>${source}</dd></div><div><dt>Freshness</dt><dd>${freshness}</dd></div><div><dt>Why it matters</dt><dd>${why}</dd></div></dl><p class="anchor-caveat">Presence can strengthen the demand thesis; absence or poor access can weaken it. Confirm or override the interpretation above.</p></article>`;
+}
+
+function renderPropertyGrid(address = MOCK_PROPERTY.address) {
+  document.querySelector('#property-grid').innerHTML = [
+    propertyCard('address', 'Address', address, 'text', 'User Confirmed'), propertyCard('listPrice', 'List Price', MOCK_PROPERTY.listPrice, 'money'),
+    propertyCard('existingBedrooms', 'Existing Bedrooms', MOCK_PROPERTY.existingBedrooms, 'number'), propertyCard('existingBathrooms', 'Existing Bathrooms', MOCK_PROPERTY.existingBathrooms, 'number'),
+    propertyCard('squareFeet', 'Square Feet', MOCK_PROPERTY.squareFeet, 'number'), propertyCard('lotSize', 'Lot Size', MOCK_PROPERTY.lotSize, 'number'),
+    propertyCard('stories', 'Stories', MOCK_PROPERTY.stories, 'plain'), propertyCard('yearBuilt', 'Year Built', MOCK_PROPERTY.yearBuilt, 'plain'),
+    propertyCard('daysOnMarket', 'Days on Market', MOCK_PROPERTY.daysOnMarket, 'plain'), propertyCard('propertyType', 'Property Type', MOCK_PROPERTY.propertyType),
+    propertyCard('hoa', 'HOA', MOCK_PROPERTY.hoa, 'text', 'Needs Verification'), propertyCard('annualPropertyTax', 'Annual Property Tax', MOCK_PROPERTY.annualPropertyTax, 'money'),
+    propertyCard('lastSalePrice', 'Last Sale Price', MOCK_PROPERTY.lastSalePrice, 'money'), propertyCard('lastSaleDate', 'Last Sale Date', MOCK_PROPERTY.lastSaleDate),
+    propertyCard('parking', 'Parking / Garage', MOCK_PROPERTY.parking, 'text', 'Needs Verification'),
+  ].join('');
+  document.querySelector('#edit-property').textContent = uiState.propertyEditing ? 'Save Property Facts' : 'Edit Property Facts';
+}
+
+function updateConditionalFields(values) {
+  document.querySelectorAll('[data-financed-only]').forEach((element) => { element.hidden = values.purchaseMethod !== 'financed'; });
+  document.querySelectorAll('[data-pi-override-only]').forEach((element) => { element.hidden = values.purchaseMethod !== 'financed' || values.piOverrideEnabled !== 'yes'; });
+  document.querySelectorAll('[data-marketing-mode]').forEach((element) => { element.hidden = element.dataset.marketingMode !== values.marketingMode; });
 }
 
 function initializeWorkspace(address) {
   document.querySelector('#analyzed-address').textContent = address || MOCK_PROPERTY.address;
-  document.querySelector('#property-grid').innerHTML = [
-    propertyCard('Address', address || MOCK_PROPERTY.address, 'User Confirmed'), propertyCard('List Price', money(MOCK_PROPERTY.listPrice)),
-    propertyCard('Existing Bedrooms', MOCK_PROPERTY.existingBedrooms), propertyCard('Existing Bathrooms', MOCK_PROPERTY.existingBathrooms),
-    propertyCard('Square Feet', MOCK_PROPERTY.squareFeet.toLocaleString()), propertyCard('Year Built', MOCK_PROPERTY.yearBuilt),
-    propertyCard('Days on Market', MOCK_PROPERTY.daysOnMarket), propertyCard('Property Type', MOCK_PROPERTY.propertyType),
-    propertyCard('HOA', MOCK_PROPERTY.hoa, 'Needs Verification'), propertyCard('Annual Property Tax', money(MOCK_PROPERTY.annualPropertyTax)),
-    propertyCard('Last Sale Price', money(MOCK_PROPERTY.lastSalePrice)), propertyCard('Last Sale Date', MOCK_PROPERTY.lastSaleDate),
-    propertyCard('Parking / Garage', MOCK_PROPERTY.parking, 'Needs Verification'),
-  ].join('');
+  renderPropertyGrid(address || MOCK_PROPERTY.address);
   document.querySelector('#conversion-inputs').innerHTML = [
-    field('existingBedrooms','Existing Bedrooms'), field('targetBedrooms','Target Bedrooms'), field('existingBathrooms','Existing Bathrooms'), field('targetBathrooms','Target Bathrooms'),
-    field('parkingCapacity','Parking Capacity'), field('renovationBudget','Renovation Budget','number','$'), field('furnitureBudget','Furniture / Setup Budget','number','$'), field('contingency','Contingency','number','%'),
-    field('commonAreaImpact','Common Area Impact','select','', '<option>Minimal</option><option selected>Moderate</option><option>Significant</option>'), field('legalBedrooms','Likely Legal Bedrooms After Conversion'),
+    field('existingBedrooms', 'Existing Bedrooms'), field('targetBedrooms', 'Target Bedrooms'), field('existingBathrooms', 'Existing Bathrooms'), field('targetBathrooms', 'Target Bathrooms'),
+    field('parkingCapacity', 'Parking Capacity'), field('renovationBudget', 'Renovation Budget', 'number', '$'), field('furnitureBudget', 'Furniture / Setup Budget', 'number', '$'), field('renovationContingency', 'Renovation Contingency', 'number', '%', '', TIP.renovationContingency),
+    field('sharedSpaceImpact', 'Shared Space Impact', 'select', '', '<option>Minimal</option><option selected>Moderate</option><option>Significant</option>', TIP.sharedSpaceImpact), field('legalBedrooms', 'Likely Legal Bedrooms After Conversion'),
   ].join('');
-  document.querySelector('#revenue-inputs').innerHTML = [field('monthlyRent','Average Monthly Rent Per Room','number','$'),field('occupancy','Occupancy','number','%'),field('ancillaryIncome','Ancillary Income / Month','number','$'),field('vacancyGap','Average Vacancy Gap','number','days'),field('averageStay','Average Stay','number','months')].join('');
-  document.querySelector('#cost-inputs').innerHTML = [field('propertyTaxes','Property Taxes / Year','number','$'),field('insurance','Insurance / Year','number','$'),field('utilities','Utilities / Year','number','$'),field('internet','Internet / Year','number','$'),field('cleaning','Cleaning / Year','number','$'),field('houseServices','Lawn / Pest / House Services','number','$'),field('management','Management','number','%'),field('maintenance','Maintenance Reserve','number','%'),field('capex','CapEx Reserve','number','%')].join('');
-  document.querySelector('#capital-inputs').innerHTML = [field('purchasePrice','Purchase Price','number','$'),field('closingCosts','Closing Costs','number','$'),field('capitalRenovationBudget','Renovation','number','$'),field('capitalFurnitureBudget','Furniture / Setup','number','$'),field('otherAcquisitionCosts','Other Acquisition Costs','number','$')].join('');
+  document.querySelector('#revenue-inputs').innerHTML = [
+    field('rentEntryMode', 'Rent Entry', 'select', '', '<option value="average">Average Monthly Rent Per Room</option><option value="individual">Enter Rooms Individually</option>'),
+    field('monthlyRent', 'Average Monthly Rent Per Room', 'number', '$'), field('occupancy', 'Occupancy', 'number', '%', '', TIP.occupancy),
+    field('ancillaryIncome', 'Ancillary Income / Month', 'number', '$'), field('vacancyGap', 'Average Vacancy Gap', 'number', 'days', '', TIP.vacancyGap),
+    field('averageStay', 'Average Stay', 'number', 'months', '', TIP.averageStay), '<div id="individual-room-rents" class="individual-room-rents" hidden></div>',
+    '<p class="input-note">Vacancy Gap and Average Stay are operational diagnostics only. Occupancy is the sole vacancy adjustment in the financial model.</p>',
+  ].join('');
+  document.querySelector('#cost-inputs').innerHTML = [
+    field('propertyTaxes', 'Property Taxes / Year', 'number', '$'), field('insurance', 'Insurance / Year', 'number', '$'), field('utilities', 'Utilities / Year', 'number', '$'),
+    field('internet', 'Internet / Year', 'number', '$'), field('cleaning', 'Cleaning / Year', 'number', '$'), field('houseServices', 'Lawn / Pest / House Services', 'number', '$'),
+    field('management', 'Management', 'number', '%', '', TIP.management), field('maintenance', 'Maintenance Reserve', 'number', '%', '', TIP.maintenance), field('capex', 'CapEx Reserve', 'number', '%', '', TIP.capex),
+    field('marketingMode', 'Marketing / Placement Fees', 'select', '', '<option value="annual">Annual Dollar Amount</option><option value="percent">Percentage of Revenue</option>'),
+    `<div data-marketing-mode="annual">${field('marketingAnnual', 'Marketing / Placement / Year', 'number', '$')}</div>`, `<div data-marketing-mode="percent">${field('marketingPercent', 'Marketing / Placement', 'number', '%')}</div>`,
+  ].join('');
+  document.querySelector('#capital-inputs').innerHTML = [
+    field('purchaseMethod', 'Purchase Method', 'select', '', '<option value="cash">Cash</option><option value="financed">Financed</option>'), field('purchasePrice', 'Purchase Price', 'number', '$'),
+    `<div data-financed-only>${field('downPayment', 'Down Payment', 'number', '$')}</div>`, `<div data-financed-only>${field('loanAmount', 'Loan Amount', 'number', '$')}</div>`,
+    `<div data-financed-only>${field('interestRate', 'Interest Rate', 'number', '%')}</div>`, `<div data-financed-only>${field('amortizationYears', 'Amortization Period', 'number', 'years')}</div>`,
+    `<div data-financed-only>${field('loanTermYears', 'Loan Term', 'number', 'years')}</div>`, `<div data-financed-only>${field('piOverrideEnabled', 'Monthly P&I', 'select', '', '<option value="no">Calculate for me</option><option value="yes">I already know my monthly P&I</option>')}</div>`,
+    `<div data-financed-only data-pi-override-only>${field('monthlyPIOverride', 'Monthly Principal & Interest', 'number', '$')}</div>`,
+    field('closingCosts', 'Closing Costs', 'number', '$'), field('otherAcquisitionCosts', 'Other Acquisition Costs', 'number', '$'),
+    '<p class="input-note">Renovation, furniture, taxes, and insurance flow from earlier sections; they are not re-entered here.</p>',
+  ].join('');
+  document.querySelector('#timeline-inputs').innerHTML = [
+    field('renovationMonths', 'Renovation Period', 'number', 'months'), field('leaseUpMonths', 'Initial Lease-Up Period', 'number', 'months'), field('stabilizationMonth', 'Expected Stabilization Month', 'number', 'month', '', TIP.stabilization),
+    '<p class="input-note">Stabilization initially derives from renovation plus lease-up. Edit the month to override it.</p>',
+  ].join('');
   document.querySelector('#anchor-grid').innerHTML = [
-    pressureCard('City','Strong','Houston offers a large, diverse renter base.'), pressureCard('Locality','Strong','Employment and daily-needs access are plausible.'),
-    pressureCard('Neighborhood','Needs Review','Verify renter demand, restrictions, and competitive room supply.'), pressureCard('Home','Strong','The mocked layout supports a conversion study.'),
+    anchorCard('City', uiState.anchorRatings[0], 'Large and diverse renter and employment base (mock example).', 'Mock public demographic source', 'Illustrative · not live', 'Scale, affordability pressure, and employment diversity can support broad rental demand.', 0),
+    anchorCard('Locality', uiState.anchorRatings[1], 'Major healthcare employer approximately 2.1 miles away (mock example).', 'Mock public map / employer source', 'Illustrative · not live', 'Healthcare employers can create recurring demand from staff, contractors, trainees, and relocating workers.', 1),
+    anchorCard('Neighborhood', uiState.anchorRatings[2], 'Room-rental competition and parking restrictions remain unverified.', 'Operator research required', 'Not yet verified', 'Competition, access, restrictions, and supply shape achievable rent and resident fit.', 2),
+    anchorCard('Home', uiState.anchorRatings[3], '3 existing bedrooms, 2 bathrooms, 2-car garage, and 7,200 sq. ft. lot (mock example).', 'Mock property record', 'Illustrative · not live', 'Layout, baths, parking, shared-space retention, lot size, and conversion complexity determine operating fit.', 3),
   ].join('');
-  const workspace = document.querySelector('#calculator-workspace'); workspace.hidden = false; render(); workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const workspace = document.querySelector('#calculator-workspace');
+  workspace.hidden = false; render(); workspace.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 if (typeof document !== 'undefined') {
   const form = document.querySelector('#address-form');
   form?.addEventListener('submit', (event) => { event.preventDefault(); initializeWorkspace(new FormData(form).get('address')?.toString().trim()); });
-  document.querySelector('#calculator-workspace')?.addEventListener('input', (event) => { if (event.target.matches('input, select')) render(); });
-  document.querySelector('#confirm-property')?.addEventListener('click', () => { document.querySelectorAll('.property-fact .provenance:not(.verify)').forEach((item) => { item.textContent = 'User Confirmed'; }); });
-  document.querySelector('#edit-property')?.addEventListener('click', () => document.querySelector('#conversion-title')?.scrollIntoView({ behavior: 'smooth' }));
+  document.querySelector('#calculator-workspace')?.addEventListener('input', (event) => {
+    if (event.target.matches('[data-room-rent]')) uiState.roomRents[num(event.target.dataset.roomRent)] = num(event.target.value);
+    if (event.target.name === 'targetBedrooms') syncRoomRents(event.target.value, document.querySelector('[name="monthlyRent"]')?.value);
+    if (event.target.name === 'stabilizationMonth') uiState.stabilizationAuto = false;
+    if (event.target.name === 'purchasePrice' && document.querySelector('[name="purchaseMethod"]')?.value === 'financed') {
+      const down = document.querySelector('[name="downPayment"]'); const loan = document.querySelector('[name="loanAmount"]');
+      if (down && loan) loan.value = Math.max(0, num(event.target.value) - num(down.value));
+    }
+    render();
+  });
+  document.querySelector('#calculator-workspace')?.addEventListener('change', (event) => {
+    if (event.target.matches('[data-anchor-rating]')) { uiState.anchorRatings[num(event.target.dataset.anchorRating)] = event.target.value; render(); }
+  });
+  document.querySelector('#confirm-property')?.addEventListener('click', () => { uiState.propertyConfirmed = true; renderPropertyGrid(document.querySelector('#analyzed-address').textContent); });
+  document.querySelector('#edit-property')?.addEventListener('click', () => {
+    if (uiState.propertyEditing) {
+      document.querySelectorAll('[name^="property-"]').forEach((input) => {
+        const key = input.name.replace('property-', ''); MOCK_PROPERTY[key] = input.type === 'number' ? num(input.value) : input.value;
+      });
+      Object.assign(DEFAULTS, { purchasePrice: MOCK_PROPERTY.listPrice, propertyTaxes: MOCK_PROPERTY.annualPropertyTax, existingBedrooms: MOCK_PROPERTY.existingBedrooms, existingBathrooms: MOCK_PROPERTY.existingBathrooms });
+      const linkedFields = { purchasePrice: MOCK_PROPERTY.listPrice, propertyTaxes: MOCK_PROPERTY.annualPropertyTax, existingBedrooms: MOCK_PROPERTY.existingBedrooms, existingBathrooms: MOCK_PROPERTY.existingBathrooms };
+      Object.entries(linkedFields).forEach(([name, value]) => { const input = document.querySelector(`[name="${name}"]`); if (input) input.value = value; });
+      if (document.querySelector('[name="purchaseMethod"]')?.value === 'financed') {
+        const down = document.querySelector('[name="downPayment"]'); const loan = document.querySelector('[name="loanAmount"]');
+        if (down && loan) loan.value = Math.max(0, MOCK_PROPERTY.listPrice - num(down.value));
+      }
+      document.querySelector('#analyzed-address').textContent = MOCK_PROPERTY.address;
+    }
+    uiState.propertyEditing = !uiState.propertyEditing; renderPropertyGrid(MOCK_PROPERTY.address); render();
+  });
   document.querySelector('#start-over')?.addEventListener('click', () => { document.querySelector('#calculator-workspace').hidden = true; form.reset(); document.querySelector('#top').scrollIntoView({ behavior: 'smooth' }); });
   document.querySelector('[data-scroll-to]')?.addEventListener('click', (event) => document.querySelector(`#${event.currentTarget.dataset.scrollTo}`)?.scrollIntoView({ behavior: 'smooth' }));
 }
