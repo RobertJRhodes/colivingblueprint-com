@@ -22,9 +22,9 @@ test('canonical publishing states are exact and FN06 is retired', async () => {
 test('launch articles carry locked source, exact body, and valid Article JSON-LD', async () => {
   const sources = await readdir(path.join(root, 'content/field-notes/published'));
   for (const source of sources) {
-    const markdown = await read(`content/field-notes/published/${source}`);
+    const markdown = (await read(`content/field-notes/published/${source}`)).replace(/\r\n?/g, '\n');
     assert.match(markdown, /Editorial-Lock: true/);
-    const url = markdown.match(/Canonical-URL: \/field-notes\/([^\n]+)/)?.[1];
+    const url = markdown.match(/Canonical-URL: \/field-notes\/([^\n]+)/)?.[1].trim();
     const html = await read(`field-notes/${url}`);
     assert.match(html, /By <a[^>]+>Robert J\. Rhodes<\/a>/);
     assert.match(html, /<time datetime="2026-08-31">/);

@@ -24,6 +24,7 @@
   </script>
   <link rel="stylesheet" href="styles.css?v=20260831-1">
   <script src="script.js?v=20260831-1" defer></script>
+  <script type="module" src="calculator.js?v=20260917-1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -38,26 +39,33 @@
   </header>
 
   <main id="main">
-    <section class="page-hero dark-section" id="top"><div class="blueprint-grid" aria-hidden="true"></div><div class="container page-hero-inner"><p class="eyebrow">The Coliving Calculator™</p><h1>Underwrite the operation—not just the property.</h1><p>Test a coliving opportunity using assumptions that reflect how the business actually runs.</p></div></section>
+    <section class="calculator-entry dark-section" id="top"><div class="blueprint-grid" aria-hidden="true"></div><div class="container calculator-entry-inner"><p class="eyebrow">The Coliving Calculator™</p><h1>Deal Underwriting Engine</h1><p>Analyze whether a single-family property can support a durable coliving model before you commit capital.</p><form class="address-form" id="address-form"><label for="property-address">Enter property address</label><div class="address-row"><input id="property-address" name="address" type="text" autocomplete="street-address" placeholder="Example: 1847 Westhaven Drive, Houston, TX" required><button class="button button-gold" type="submit">Analyze Property</button></div><p class="prototype-note">Prototype mode uses a realistic mocked Houston property. No external property-data service is connected.</p></form></div></section>
 
-    <section class="section calculator-section">
-      <div class="container split-layout reverse-mobile">
-        <div class="feature-copy">
-          <p class="eyebrow">Evaluate the opportunity</p>
-          <h2>See how the operating assumptions work together.</h2>
-          <p>Examine the relationship between rooms, occupancy, expenses, cash flow, and returns before making a decision.</p>
-          <div class="metric-list" aria-label="Calculator focus areas"><span>Revenue</span><span>Occupancy</span><span>Expenses</span><span>Sensitivity</span><span>Cash Flow</span><span>Returns</span></div>
-          <a class="button button-dark" href="https://blueprint127.gumroad.com/l/uuamc" target="_blank" rel="noopener">Get the Calculator</a>
-        </div>
-        <div class="dashboard" id="calculator-preview" aria-label="Calculator interface placeholder">
-          <div class="dashboard-bar"><span></span><span></span><span></span><small>COLIVING CALCULATOR™</small></div>
-          <div class="dashboard-body"><div class="dashboard-panel"><small>MONTHLY REVENUE</small><strong>—</strong><div class="chart-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="dashboard-panel"><small>OCCUPANCY</small><strong>—%</strong><div class="progress-line"><i></i></div><small>Adjust assumptions</small></div><div class="dashboard-wide"><small>OPERATING SCENARIOS</small><div class="scenario-row"><span>Conservative</span><i></i></div><div class="scenario-row"><span>Base case</span><i></i></div><div class="scenario-row"><span>Upside</span><i></i></div></div></div>
-          <span class="asset-note dark-note">Interface preview — illustrative placeholder only</span>
-        </div>
-      </div>
-    </section>
+    <div class="calculator-workspace" id="calculator-workspace" hidden aria-live="polite">
+      <div class="container workspace-header"><div><p class="eyebrow">Underwriting workspace</p><h2 id="analyzed-address">Mock property analysis</h2></div><p class="workspace-status"><span></span> Prototype analysis · mocked data</p></div>
 
-    <section class="section paired-cta" aria-labelledby="calculator-context-title"><div class="container paired-grid"><div><p class="eyebrow">Use the system together</p><h2 id="calculator-context-title">Build the framework.<br>Then test the deal.</h2></div><div class="paired-copy"><p>The calculator is most useful when the numbers are paired with a clear understanding of the operating model behind them.</p><div class="button-row"><a class="button button-gold" href="https://www.amazon.com/dp/B0GW1BYMWP" target="_blank" rel="noopener">Get the Book</a><a class="button button-ghost" href="approach.html">Explore the Approach</a></div></div></div></section>
+      <section class="underwriting-section" aria-labelledby="snapshot-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">01 · Property facts</p><h2 id="snapshot-title">Property Snapshot</h2></div><div class="button-row compact"><button class="button button-outline-dark" id="confirm-property" type="button">Confirm Imported Data</button><button class="text-button" id="edit-property" type="button">Edit Property Facts</button></div></div><div class="property-grid" id="property-grid"></div><p class="underwriting-disclaimer">Third-party property data should be independently verified before making investment decisions.</p></div></section>
+
+      <section class="underwriting-section soft-section" aria-labelledby="conversion-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">02 · Conversion plan</p><h2 id="conversion-title">Coliving Conversion</h2></div><p>Define the physical plan before testing the financial model.</p></div><div class="input-grid" id="conversion-inputs"></div><p class="underwriting-disclaimer">You are responsible for confirming code, permitting, zoning, HOA, insurance, and legal-bedroom requirements.</p></div></section>
+
+      <section class="underwriting-section" aria-labelledby="revenue-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">03 · Income</p><h2 id="revenue-title">Revenue Model</h2></div><p>Model room revenue, occupancy, and operating cadence.</p></div><div class="model-grid"><div class="input-panel"><div class="input-grid compact-grid" id="revenue-inputs"></div></div><div class="output-panel" id="revenue-outputs"></div></div></div></section>
+
+      <section class="underwriting-section soft-section" aria-labelledby="cost-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">04 · Expenses</p><h2 id="cost-title">Operating Costs</h2></div><p>Utilities remain visible because all-inclusive rent changes the operator's cost structure.</p></div><div class="model-grid"><div class="input-panel"><div class="input-grid compact-grid" id="cost-inputs"></div></div><div class="output-panel" id="cost-outputs"></div></div></div></section>
+
+      <section class="underwriting-section" aria-labelledby="capital-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">05 · Capital</p><h2 id="capital-title">Financing / Capital</h2></div><p>This prototype preserves return on cash deployed before debt service.</p></div><div class="model-grid"><div class="input-panel"><div class="input-grid compact-grid" id="capital-inputs"></div></div><div class="output-panel" id="capital-outputs"></div></div></div></section>
+
+      <section class="pressure-section dark-section" aria-labelledby="pressure-title"><div class="blueprint-grid" aria-hidden="true"></div><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Structured decision support</p><h2 id="pressure-title">Coliving Pressure Test</h2></div><p>Qualitative checks expose the assumptions most likely to require operator judgment. They are not an investment recommendation.</p></div><div class="pressure-grid" id="pressure-grid"></div></div></section>
+
+      <section class="underwriting-section" aria-labelledby="anchor-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Location to operation</p><h2 id="anchor-title">Anchor Framework</h2></div><p>Read the opportunity at four levels, from the market down to the home itself.</p></div><div class="anchor-grid" id="anchor-grid"></div></div></section>
+
+      <section class="underwriting-section soft-section" aria-labelledby="scenario-title"><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">06 · Alternatives</p><h2 id="scenario-title">Scenario Comparison</h2></div><p>Edit rooms, rent, and occupancy to compare the operating models.</p></div><div class="table-scroll"><table class="scenario-table"><thead><tr><th scope="col">Metric</th><th scope="col">Traditional LTR</th><th scope="col">5-Bedroom Coliving</th><th scope="col">7-Bedroom Coliving</th></tr></thead><tbody id="scenario-body"></tbody></table></div></div></section>
+
+      <section class="deal-summary dark-section" aria-labelledby="summary-title"><div class="blueprint-grid" aria-hidden="true"></div><div class="container"><div class="underwriting-heading"><div><p class="eyebrow">Base case</p><h2 id="summary-title">Deal Summary</h2></div><p>Annual return on cash deployed before debt service.</p></div><div class="summary-grid" id="summary-grid"></div><div class="return-callout" id="return-callout"></div><div class="workspace-actions"><button class="button button-gold" type="button" data-scroll-to="scenario-title">Compare Scenarios</button><button class="button button-outline" type="button" disabled title="Prototype placeholder">Export to Excel</button><button class="button button-outline" id="start-over" type="button">Start Over</button><button class="button button-outline future-button" type="button" disabled>Save Deal · Future Feature</button></div><p class="prototype-note light-note">The Excel Investor Edition remains available as the downloadable, offline, auditable power-user model and future export destination.</p></div></section>
+
+      <section class="underwriting-section" aria-labelledby="comps-title"><div class="container narrow"><p class="eyebrow">Market validation</p><h2 id="comps-title">Comparable Data</h2><p>Comparable property and room-level market data may be added in a future version. For now, users should independently verify local room rents and competing shared-housing inventory.</p></div></section>
+
+      <section class="section paired-cta" aria-labelledby="calculator-context-title"><div class="container paired-grid"><div><p class="eyebrow">Excel Investor Edition</p><h2 id="calculator-context-title">Audit the assumptions.<br>Work offline.</h2></div><div class="paired-copy"><p>The current spreadsheet remains the downloadable companion for operators who want a transparent, power-user underwriting model.</p><div class="button-row"><a class="button button-gold" href="https://blueprint127.gumroad.com/l/uuamc" target="_blank" rel="noopener">Get the Excel Calculator</a><a class="button button-ghost" href="approach.html">Explore the Approach</a></div></div></div></section>
+    </div>
   </main>
 
   <footer class="site-footer"><div class="container footer-grid"><div><a class="wordmark footer-wordmark" href="index.html"><span class="wordmark-mark" aria-hidden="true">CB</span><span>Coliving Blueprint</span></a><p>Practical education for professionally operated shared housing.</p></div><nav aria-label="Footer navigation"><h2>Explore</h2><a href="index.html#about">About</a><a href="index.html#book">Book</a><a href="calculator.html">Calculator</a><a href="field-notes.html">Operator Insights</a></nav><nav aria-label="Legal navigation"><h2>Information</h2><a href="contact.html">Contact</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></nav><nav aria-label="Purchase links"><h2>Products</h2><a href="https://www.amazon.com/dp/B0GW1BYMWP" target="_blank" rel="noopener">Book on Amazon</a><a href="https://blueprint127.gumroad.com/l/uuamc" target="_blank" rel="noopener">Coliving Calculator™</a></nav></div><div class="container footer-bottom"><p>© <span>2026</span> Coliving Blueprint. All rights reserved.</p><p>Educational information only. No investment results are guaranteed.</p></div></footer>
