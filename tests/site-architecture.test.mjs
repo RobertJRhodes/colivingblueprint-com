@@ -89,3 +89,16 @@ test('purchase and contact destinations remain intact', async () => {
   }
   assert.match(await read('contact.html'), /class="contact-form"[^>]*action="\/api\/contact"/);
 });
+
+test('public legal pages contain current production disclosures without draft language', async () => {
+  const privacy = await read('privacy.html');
+  const terms = await read('terms.html');
+  for (const html of [privacy, terms]) {
+    assert.match(html, /Last updated: September 21, 2026/);
+    assert.doesNotMatch(html, /draft|review required|local candidate|placeholder|local-only|must be approved before publication/i);
+  }
+  for (const disclosure of ['contact form', 'Operator Insights', 'Cloudflare', 'Resend', 'RentCast', 'up to 24 hours', 'one-way hash', 'incomplete, stale, or inaccurate', 'security or diagnostic logs']) {
+    assert.match(privacy, new RegExp(disclosure, 'i'));
+  }
+  assert.match(privacy, /does not currently use advertising pixels or behavioral analytics tools/i);
+});
