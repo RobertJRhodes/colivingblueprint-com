@@ -33,8 +33,31 @@ const uiState = {
 };
 
 const money = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value) || 0);
-const percent = (value) => `${(Number(value) || 0).toFixed(1)}%`;
+export const formatPercent = (value) => `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(Number(value) || 0)}%`;
+const percent = formatPercent;
 const num = (value) => Number(value) || 0;
+
+const propertyFormats = {
+  listPrice: 'currency', hoaFee: 'currency', annualPropertyTax: 'currency',
+  assessedValue: 'currency', lastSalePrice: 'currency',
+  existingBedrooms: 'count', existingBathrooms: 'decimal-count', stories: 'count',
+  daysOnMarket: 'count', garageSpaces: 'count', yearBuilt: 'year',
+  squareFeet: 'square-feet', lotSize: 'square-feet', latitude: 'coordinate', longitude: 'coordinate',
+};
+
+export function formatPropertyValue(key, value) {
+  if (value === null || value === undefined || value === '') return 'Not reported';
+  const type = propertyFormats[key] || 'text';
+  if (type === 'text') return String(value);
+  if (type === 'currency') return money(value);
+  if (type === 'year') return new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 0 }).format(Number(value));
+  if (type === 'coordinate') return new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 6 }).format(Number(value));
+  if (type === 'square-feet') return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(Number(value))} sq ft`;
+  return new Intl.NumberFormat('en-US', {
+    useGrouping: Math.abs(Number(value)) >= 1000,
+    maximumFractionDigits: type === 'decimal-count' ? 1 : 0,
+  }).format(Number(value));
+}
 
 export function monthlyPrincipalInterest(principal, annualRate, amortizationYears) {
   const balance = num(principal);
@@ -129,10 +152,10 @@ const field = (key, label, type = 'number', suffix = '', options = '', tip = '')
 const outputCard = (label, value, note = '', tip = '') => `<article class="output-card"><span>${label}${tip ? info(tip) : ''}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</article>`;
 const pressureCard = (label, status, explanation) => `<article class="pressure-card"><div><h3>${label}</h3><span class="status-badge status-${status.toLowerCase().replace(' ', '-')}">${status}</span></div><p>${explanation}</p></article>`;
 
-function propertyCard(key, label, value, type = 'text', status = propertySource) {
+function propertyCard(key, label, value, status = propertySource) {
   const reported = value !== null && value !== undefined && value !== '';
-  const displayed = !reported ? 'Not reported' : type === 'money' ? money(value) : type === 'number' ? num(value).toLocaleString() : value;
-  const inputType = type === 'text' ? 'text' : 'number';
+  const displayed = formatPropertyValue(key, value);
+  const inputType = propertyFormats[key] && propertyFormats[key] !== 'text' ? 'number' : 'text';
   const provenance = !reported ? 'Needs Verification' : uiState.propertyConfirmed ? 'User Confirmed' : status;
   return `<article class="property-fact" data-property="${key}"><div><span>${label}</span><strong>${displayed}</strong><input aria-label="Edit ${label}" name="property-${key}" type="${inputType}" value="${reported ? value : ''}" ${uiState.propertyEditing ? '' : 'hidden'}></div><small class="provenance ${provenance === 'Needs Verification' ? 'verify' : ''}">${provenance}</small></article>`;
 }
@@ -272,17 +295,17 @@ function anchorCard(title, rating, fact, source, freshness, why, index) {
 
 function renderPropertyGrid() {
   document.querySelector('#property-grid').innerHTML = [
-    propertyCard('address', 'Address', activeProperty.address, 'text', 'User Confirmed'), propertyCard('listPrice', 'List Price', activeProperty.listPrice, 'money'),
-    propertyCard('listingStatus', 'Listing Status', activeProperty.listingStatus), propertyCard('existingBedrooms', 'Existing Bedrooms', activeProperty.existingBedrooms, 'number'),
-    propertyCard('existingBathrooms', 'Existing Bathrooms', activeProperty.existingBathrooms, 'number'), propertyCard('squareFeet', 'Square Feet', activeProperty.squareFeet, 'number'),
-    propertyCard('lotSize', 'Lot Size', activeProperty.lotSize, 'number'), propertyCard('stories', 'Stories', activeProperty.stories, 'number'),
-    propertyCard('yearBuilt', 'Year Built', activeProperty.yearBuilt, 'number'), propertyCard('daysOnMarket', 'Days on Market', activeProperty.daysOnMarket, 'number'),
+    propertyCard('address', 'Address', activeProperty.address, 'User Confirmed'), propertyCard('listPrice', 'List Price', activeProperty.listPrice),
+    propertyCard('listingStatus', 'Listing Status', activeProperty.listingStatus), propertyCard('existingBedrooms', 'Existing Bedrooms', activeProperty.existingBedrooms),
+    propertyCard('existingBathrooms', 'Existing Bathrooms', activeProperty.existingBathrooms), propertyCard('squareFeet', 'Square Feet', activeProperty.squareFeet),
+    propertyCard('lotSize', 'Lot Size', activeProperty.lotSize), propertyCard('stories', 'Stories', activeProperty.stories),
+    propertyCard('yearBuilt', 'Year Built', activeProperty.yearBuilt), propertyCard('daysOnMarket', 'Days on Market', activeProperty.daysOnMarket),
     propertyCard('propertyType', 'Property Type', activeProperty.propertyType), propertyCard('hoaPresence', 'HOA Presence', activeProperty.hoaPresence),
-    propertyCard('hoaFee', 'HOA Fee', activeProperty.hoaFee, 'money'), propertyCard('annualPropertyTax', 'Annual Property Tax', activeProperty.annualPropertyTax, 'money'),
-    propertyCard('assessedValue', 'Assessed Value', activeProperty.assessedValue, 'money'), propertyCard('lastSalePrice', 'Last Sale Price', activeProperty.lastSalePrice, 'money'),
+    propertyCard('hoaFee', 'HOA Fee', activeProperty.hoaFee), propertyCard('annualPropertyTax', 'Annual Property Tax', activeProperty.annualPropertyTax),
+    propertyCard('assessedValue', 'Assessed Value', activeProperty.assessedValue), propertyCard('lastSalePrice', 'Last Sale Price', activeProperty.lastSalePrice),
     propertyCard('lastSaleDate', 'Last Sale Date', activeProperty.lastSaleDate), propertyCard('parking', 'Parking / Garage', activeProperty.parking),
-    propertyCard('garageSpaces', 'Garage Spaces', activeProperty.garageSpaces, 'number'), propertyCard('latitude', 'Latitude', activeProperty.latitude, 'number'),
-    propertyCard('longitude', 'Longitude', activeProperty.longitude, 'number'),
+    propertyCard('garageSpaces', 'Garage Spaces', activeProperty.garageSpaces), propertyCard('latitude', 'Latitude', activeProperty.latitude),
+    propertyCard('longitude', 'Longitude', activeProperty.longitude),
   ].join('');
   document.querySelector('#edit-property').textContent = uiState.propertyEditing ? 'Save Property Facts' : 'Edit Property Facts';
 }
@@ -342,10 +365,10 @@ function initializeWorkspace(property, source = 'Imported', retrievedAt = null) 
   ].join('');
   const freshness = propertyRetrievedAt ? `Retrieved ${new Date(propertyRetrievedAt).toLocaleDateString()}` : 'Not yet verified';
   const homeFacts = [
-    activeProperty.existingBedrooms !== null ? `${activeProperty.existingBedrooms} bedrooms` : null,
-    activeProperty.existingBathrooms !== null ? `${activeProperty.existingBathrooms} bathrooms` : null,
+    activeProperty.existingBedrooms !== null ? `${formatPropertyValue('existingBedrooms', activeProperty.existingBedrooms)} bedrooms` : null,
+    activeProperty.existingBathrooms !== null ? `${formatPropertyValue('existingBathrooms', activeProperty.existingBathrooms)} bathrooms` : null,
     activeProperty.parking,
-    activeProperty.lotSize !== null ? `${num(activeProperty.lotSize).toLocaleString()} sq. ft. lot` : null,
+    activeProperty.lotSize !== null ? `${formatPropertyValue('lotSize', activeProperty.lotSize)} lot` : null,
   ].filter(Boolean).join(', ') || 'Property facts require operator entry and verification.';
   document.querySelector('#anchor-grid').innerHTML = [
     anchorCard('City', uiState.anchorRatings[0], 'Demand drivers and affordability conditions require operator research.', 'Operator research required', 'Not yet evaluated', 'Scale, affordability pressure, and employment diversity can support broad rental demand.', 0),

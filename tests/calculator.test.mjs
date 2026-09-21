@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { calculateDeal, monthlyPrincipalInterest, returnBand } from '../calculator.js';
+import { calculateDeal, formatPercent, formatPropertyValue, monthlyPrincipalInterest, returnBand } from '../calculator.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
@@ -99,4 +99,19 @@ test('return stoplight thresholds and responsive layouts remain intact', async (
   assert.match(css, /@media \(max-width: 980px\)/);
   assert.match(css, /@media \(max-width: 640px\)/);
   assert.match(css, /\.anchor-evidence/);
+});
+
+test('property display formatting is field-aware without changing numeric values', () => {
+  assert.equal(formatPropertyValue('yearBuilt', 2002), '2002');
+  assert.notEqual(formatPropertyValue('yearBuilt', 2002), '2,002');
+  assert.equal(formatPropertyValue('listPrice', 425000), '$425,000');
+  assert.equal(formatPropertyValue('squareFeet', 2184), '2,184 sq ft');
+  assert.equal(formatPropertyValue('lotSize', 12400), '12,400 sq ft');
+  assert.equal(formatPropertyValue('existingBathrooms', 2.5), '2.5');
+  assert.equal(formatPropertyValue('daysOnMarket', 145), '145');
+  assert.equal(formatPropertyValue('latitude', 38.897104), '38.897104');
+  assert.equal(formatPropertyValue('address', '1847 Westhaven Drive, Houston, TX 77084'), '1847 Westhaven Drive, Houston, TX 77084');
+  assert.equal(formatPercent(92), '92%');
+  assert.equal(formatPercent(7.6), '7.6%');
+  assert.equal(calculateDeal(base).grossAnnualRevenue, 93600);
 });
