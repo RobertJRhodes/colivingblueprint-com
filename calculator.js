@@ -14,7 +14,7 @@ let propertyRetrievedAt = null;
 const DEFAULTS = {
   existingBedrooms: 3, targetBedrooms: 7, existingBathrooms: 2, targetBathrooms: 3,
   parkingCapacity: 4, renovationBudget: 65000, furnitureBudget: 18000,
-  renovationContingency: 10, sharedSpaceImpact: 'Moderate', legalBedrooms: 7,
+  renovationContingency: 10, sharedSpaceImpact: 'Moderate', legalBedrooms: '',
   rentEntryMode: 'average', monthlyRent: 1100, occupancy: 92, ancillaryIncome: 100,
   vacancyGap: 14, averageStay: 12, propertyTaxes: 8200, insurance: 3600,
   utilities: 12000, internet: 1200, cleaning: 4800, houseServices: 2400,
@@ -79,9 +79,12 @@ export function monthlyPrincipalInterest(principal, annualRate, amortizationYear
 }
 
 export function calculateDeal(values) {
-  const rooms = num(values.legalBedrooms || values.targetBedrooms);
+  const target = Math.max(0, Math.floor(num(values.targetBedrooms)));
+  const legal = Number(values.legalBedrooms);
+  const legalUnknown = !String(values.legalBedrooms ?? '').trim() || !Number.isInteger(legal) || legal < 0;
+  const rooms = legalUnknown ? target : Math.min(legal, target);
   const occupancyRate = num(values.occupancy) / 100;
-  const scheduledMonthlyRoomRent = Array.isArray(values.roomRents) && values.roomRents.length
+  const scheduledMonthlyRoomRent = values.rentEntryMode !== 'average' && Array.isArray(values.roomRents)
     ? values.roomRents.slice(0, rooms).reduce((sum, rent) => sum + num(rent), 0)
     : rooms * num(values.monthlyRent);
   const averageMonthlyRent = rooms ? scheduledMonthlyRoomRent / rooms : 0;
@@ -90,7 +93,8 @@ export function calculateDeal(values) {
   const effectiveRevenue = scheduledMonthlyRoomRent * 12 * occupancyRate + num(values.ancillaryIncome) * 12;
   const fixedExpenses = ['propertyTaxes', 'insurance', 'utilities', 'internet', 'cleaning', 'houseServices']
     .reduce((sum, key) => sum + num(values[key]), 0);
-  const reserveRate = (num(values.management) + num(values.maintenance) + num(values.capex)) / 100;
+  const reservePercent = num(values.management) + num(values.maintenance) + num(values.capex);
+  const reserveRate = reservePercent / 100;
   const marketingExpense = values.marketingMode === 'percent'
     ? effectiveRevenue * num(values.marketingPercent) / 100 : num(values.marketingAnnual);
   const annualOperatingExpenses = fixedExpenses + effectiveRevenue * reserveRate + marketingExpense;
@@ -109,16 +113,26 @@ export function calculateDeal(values) {
   const totalCashDeployed = downPayment + num(values.closingCosts) + renovationCapital + furnitureCapital + num(values.otherAcquisitionCosts) + contingencyAmount;
   const returnBeforeDebt = totalCashDeployed ? annualCashFlowBeforeDebt / totalCashDeployed * 100 : 0;
   const returnAfterDebt = totalCashDeployed ? annualCashFlowAfterDebt / totalCashDeployed * 100 : 0;
-  const contribution = Math.max(0.01, 1 - reserveRate - (values.marketingMode === 'percent' ? num(values.marketingPercent) / 100 : 0));
-  const annualFixedWithMarketing = fixedExpenses + (values.marketingMode === 'annual' ? marketingExpense : 0);
-  const breakEvenRent = rooms && occupancyRate ? Math.max(0, (annualFixedWithMarketing / contribution - num(values.ancillaryIncome) * 12) / (rooms * 12 * occupancyRate)) : 0;
+  const variableMarketing = values.marketingMode === 'percent';
+  const contribution = (100 - (reservePercent
+    + (variableMarketing ? num(values.marketingPercent) : 0))) / 100;
+  const annualFixedWithMarketing = fixedExpenses + (variableMarketing ? 0 : marketingExpense);
+  const shortfall = annualFixedWithMarketing - num(values.ancillaryIncome) * 12 * contribution;
+  const requiredRevenue = contribution > 0 ? Math.max(0, shortfall / contribution) : null;
+  const breakEvenRent = requiredRevenue !== null && rooms && occupancyRate > 0
+    ? requiredRevenue / (rooms * 12 * occupancyRate) : null;
   const roomRevenueAtFullOccupancy = scheduledMonthlyRoomRent * 12;
-  const breakEvenOccupancy = roomRevenueAtFullOccupancy ? Math.max(0, Math.min(100, (annualFixedWithMarketing / contribution - num(values.ancillaryIncome) * 12) / roomRevenueAtFullOccupancy * 100)) : 0;
-  const stabilizationMonth = Math.max(1, Math.min(12, num(values.stabilizationMonth)));
+  const breakEvenOccupancy = requiredRevenue !== null && roomRevenueAtFullOccupancy > 0
+    ? Number((requiredRevenue / roomRevenueAtFullOccupancy * 100).toPrecision(14)) : null;
+  const breakEvenStatus = breakEvenOccupancy === null
+    ? (shortfall > 0 ? 'Unattainable' : 'Undefined')
+    : (breakEvenOccupancy > 100 ? 'Infeasible' : 'Feasible');
   const renovationMonths = Math.max(0, num(values.renovationMonths));
   const leaseUpMonths = Math.max(0, num(values.leaseUpMonths));
+  const requestedMonth = num(values.stabilizationMonth) || renovationMonths + leaseUpMonths;
+  const stabilizationMonth = Math.max(renovationMonths + 1, requestedMonth);
   const operatingMonths = Math.max(0, 12 - renovationMonths);
-  const stabilizedMonths = Math.max(0, 13 - stabilizationMonth);
+  const stabilizedMonths = Math.min(operatingMonths, Math.max(0, 13 - stabilizationMonth));
   const leaseUpOperatingMonths = Math.max(0, operatingMonths - stabilizedMonths);
   const leaseUpFactor = leaseUpMonths ? 0.5 : 1;
   const year1Revenue = effectiveRevenue / 12 * (stabilizedMonths + leaseUpOperatingMonths * leaseUpFactor);
@@ -126,7 +140,7 @@ export function calculateDeal(values) {
   const year1DebtService = annualDebtService;
   const year1CashFlow = year1Revenue - year1OperatingExpenses - year1DebtService;
   return {
-    rooms, scheduledMonthlyRoomRent, averageMonthlyRent, grossMonthlyRevenue, grossAnnualRevenue,
+    rooms, legalUnknown, breakEvenStatus, scheduledMonthlyRoomRent, averageMonthlyRent, grossMonthlyRevenue, grossAnnualRevenue,
     effectiveRevenue, fixedExpenses, reserveRate, marketingExpense, annualOperatingExpenses,
     annualCashFlowBeforeDebt, financed, downPayment, loanAmount, monthlyPI, annualDebtService,
     annualCashFlowAfterDebt, contingencyAmount, totalCashDeployed, returnBeforeDebt,
@@ -151,11 +165,11 @@ const TIP = {
   management: 'Operating compensation modeled as a percentage of effective revenue.',
   maintenance: 'Ongoing maintenance allowance modeled as a percentage of effective revenue.',
   capex: 'Ongoing reserve for future capital replacements, separate from renovation contingency.',
-  breakEvenRent: 'Average monthly room rent required to cover modeled operating costs at the selected occupancy.',
-  breakEvenOccupancy: 'Occupancy required for modeled room revenue to cover operating costs.',
+  breakEvenRent: 'Average monthly room rent needed at selected occupancy before debt. Requires rooms, positive occupancy and a positive contribution margin.',
+  breakEvenOccupancy: 'Occupancy needed to cover operating costs before debt, including ancillary income and percentage expenses. Above 100% is infeasible.',
   beforeDebt: 'Cash flow after operating expenses but before principal and interest.',
   afterDebt: 'Cash flow after operating expenses and principal and interest. Taxes and insurance remain operating costs.',
-  stabilization: 'The month when the property is expected to reach the modeled stabilized occupancy and operations.',
+  stabilization: 'Renovation plus lease-up, no earlier than the first operating month. Enter a later month to override or clear to reset. Month 13 starts Year 2.',
 };
 
 const info = (text) => `<span class="info-tip" tabindex="0" aria-label="More information: ${text}">i<span role="tooltip">${text}</span></span>`;
@@ -174,48 +188,64 @@ function propertyCard(key, label, value, status = propertySource) {
 function readValues() {
   const values = { ...DEFAULTS };
   document.querySelectorAll('.calculator-workspace [name]').forEach((input) => {
-    values[input.name] = input.type === 'number' ? num(inputValue(input)) : input.value;
+    values[input.name] = input.type === 'number' && input.name !== 'legalBedrooms' ? num(inputValue(input)) : input.value;
   });
   values.roomRents = values.rentEntryMode === 'individual' ? uiState.roomRents.slice(0, Math.max(0, num(values.targetBedrooms))) : null;
-  values.legalBedrooms = Math.min(num(values.legalBedrooms), num(values.targetBedrooms));
   return values;
 }
 
 function syncRoomRents(count, fallback) {
-  const target = Math.max(0, Math.round(num(count)));
+  const target = Math.max(0, Math.floor(num(count)));
   while (uiState.roomRents.length < target) uiState.roomRents.push(num(fallback));
   if (uiState.roomRents.length > target) uiState.roomRents.length = target;
 }
 
-function renderRoomRentFields(values) {
+function renderRoomRentFields(values, rooms) {
   const host = document.querySelector('#individual-room-rents');
   if (!host) return;
-  syncRoomRents(values.targetBedrooms, values.monthlyRent);
+  if (!host.hidden && values.rentEntryMode === 'individual' && host.querySelectorAll('input').length === rooms) return;
   host.hidden = values.rentEntryMode !== 'individual';
-  host.innerHTML = values.rentEntryMode === 'individual' ? `<p class="room-rent-heading">Individual monthly room rents</p><div class="room-rent-grid">${uiState.roomRents.map((rent, index) => `<label class="calc-field"><span>Room ${index + 1}</span><span class="input-shell"><input name="roomRent-${index}" data-room-rent="${index}" type="number" min="0" step="any" value="${rent}"><small>$</small></span></label>`).join('')}</div>` : '';
+  host.innerHTML = values.rentEntryMode === 'individual' ? `<p class="room-rent-heading">Individual monthly room rents</p><div class="room-rent-grid">${uiState.roomRents.slice(0, rooms).map((rent, index) => `<label class="calc-field"><span>Room ${index + 1}</span><span class="input-shell"><input name="roomRent-${index}" data-room-rent="${index}" type="number" min="0" step="any" value="${rent}"><small>$</small></span></label>`).join('')}</div>` : '';
 }
 
-function scenarioMetrics(base, rooms, rent, occupancy, isLtr = false) {
-  const scenario = { ...base, roomRents: null, legalBedrooms: rooms, targetBedrooms: rooms, monthlyRent: rent, occupancy, ancillaryIncome: isLtr ? 0 : base.ancillaryIncome };
+export function scenarioMetrics(base, rooms, rent, occupancy, isLtr = false) {
+  // LTR models whole units. Coliving alternatives share the property's room limits.
+  const scenario = { ...base, roomRents: null, legalBedrooms: isLtr ? rooms : base.legalBedrooms,
+    targetBedrooms: isLtr ? rooms : Math.min(rooms, num(base.targetBedrooms)),
+    monthlyRent: rent, occupancy, ancillaryIncome: isLtr ? 0 : base.ancillaryIncome };
   if (isLtr) Object.assign(scenario, { renovationBudget: 0, furnitureBudget: 0, renovationContingency: 0, utilities: 0, internet: 0, cleaning: 0, houseServices: 1200 });
   return calculateDeal(scenario);
 }
+
+function occupancyLabel(r) {
+  if (r.breakEvenOccupancy === null) return r.breakEvenStatus;
+  const formatted = percent(r.breakEvenOccupancy);
+  if (r.breakEvenStatus === 'Infeasible') return (formatted === '100%' ? '>100%' : formatted) + ' · Infeasible';
+  return formatted;
+}
+
+const rentLabel = (r) => r.breakEvenRent === null ? 'N/A' : money(r.breakEvenRent);
 
 function render() {
   const currentRoomInputs = document.querySelectorAll('[data-room-rent]');
   currentRoomInputs.forEach((input) => { uiState.roomRents[num(input.dataset.roomRent)] = num(input.value); });
   const values = readValues();
   syncRoomRents(values.targetBedrooms, values.monthlyRent);
-  if (uiState.stabilizationAuto) values.stabilizationMonth = Math.min(12, Math.max(1, num(values.renovationMonths) + num(values.leaseUpMonths)));
+  if (uiState.stabilizationAuto) values.stabilizationMonth = null;
   const stabilizationInput = document.querySelector('[name="stabilizationMonth"]');
-  if (stabilizationInput && uiState.stabilizationAuto) stabilizationInput.value = values.stabilizationMonth;
   const result = calculateDeal(values);
-  renderRoomRentFields(values);
+  // Default conversion costs alone are not an acquisition basis.
+  const canShowReturn = r => values.purchasePrice > 0 && r.totalCashDeployed > 0;
+  const showReturn = (r, rate) => canShowReturn(r) ? percent(rate) : 'Incomplete';
+  if (uiState.stabilizationAuto && document.activeElement !== stabilizationInput) stabilizationInput.value = result.stabilizationMonth;
+  renderRoomRentFields(values, result.rooms);
   const averageInput = document.querySelector('[name="monthlyRent"]');
-  if (averageInput) { averageInput.disabled = values.rentEntryMode === 'individual'; if (values.rentEntryMode === 'individual') averageInput.value = result.averageMonthlyRent.toFixed(0); }
+  averageInput.disabled = values.rentEntryMode === 'individual';
+  averageInput.closest('label').hidden = averageInput.disabled;
+  const roomNote = result.legalUnknown ? 'Hypothetical target • Legal bedroom count unverified' : 'Limited by target and legal bedrooms';
 
   document.querySelector('#revenue-outputs').innerHTML = [
-    outputCard('Total Scheduled Monthly Room Rent', money(result.scheduledMonthlyRoomRent)),
+    outputCard('Total Scheduled Monthly Room Rent', money(result.scheduledMonthlyRoomRent), `${result.rooms} modeled rooms · ${roomNote}`),
     outputCard('Average Monthly Rent Per Room', money(result.averageMonthlyRent)),
     outputCard('Gross Annual Revenue', money(result.grossAnnualRevenue)),
     outputCard('Effective Revenue After Occupancy', money(result.effectiveRevenue), 'Occupancy is the only vacancy adjustment', TIP.effectiveRevenue),
@@ -231,26 +261,33 @@ function render() {
     outputCard('Monthly Principal & Interest', result.financed ? money(result.monthlyPI) : 'Not applicable'),
     outputCard('Total Cash Deployed', money(result.totalCashDeployed)),
     outputCard('Annual Cash Flow After Debt Service', money(result.annualCashFlowAfterDebt), result.financed ? 'Principal and interest deducted once' : 'Same as before-debt cash flow for cash purchase', TIP.afterDebt),
-    outputCard('Return on Cash Deployed Before Debt Service', percent(result.returnBeforeDebt), '', TIP.beforeDebt),
-    outputCard('Return on Cash Invested After Debt Service', result.financed ? percent(result.returnAfterDebt) : 'Not applicable', '', TIP.afterDebt),
+    outputCard('Return on Cash Deployed Before Debt Service', showReturn(result, result.returnBeforeDebt), '', TIP.beforeDebt),
+    outputCard('Return on Cash Invested After Debt Service', result.financed ? showReturn(result, result.returnAfterDebt) : 'Not applicable', '', TIP.afterDebt),
   ].join('');
   document.querySelector('#timeline-outputs').innerHTML = [
     outputCard('Year 1 Cash Flow', money(result.year1CashFlow), 'Reflects renovation and modeled lease-up'),
     outputCard('Stabilized Annual Cash Flow', money(result.stabilizedAnnualCashFlow), 'Annualized stabilized performance'),
-    outputCard('Stabilization Month', `Month ${result.stabilizationMonth}`, 'Editable; initially derived from renovation + lease-up', TIP.stabilization),
+    outputCard('Stabilization Month', `Month ${result.stabilizationMonth}`, !uiState.stabilizationAuto && values.stabilizationMonth < result.stabilizationMonth ? 'Adjusted to first operating month' : 'Clear the input for automatic timing', TIP.stabilization),
   ].join('');
 
   const bathRatio = values.targetBathrooms ? result.rooms / num(values.targetBathrooms) : 99;
   const parkingStatus = num(values.parkingCapacity) >= result.rooms ? 'Strong' : num(values.parkingCapacity) >= Math.ceil(result.rooms / 2) ? 'Needs Review' : 'Weak';
-  const marginStatus = result.breakEvenOccupancy <= 70 ? 'Strong' : result.breakEvenOccupancy <= 85 ? 'Needs Review' : 'Weak';
+  const threshold = result.breakEvenOccupancy;
+  const marginStatus = result.breakEvenStatus === 'Undefined' ? 'Needs Review'
+    : result.breakEvenStatus !== 'Feasible' || threshold >= num(values.occupancy) ? 'Weak'
+    : threshold <= 70 ? 'Strong' : threshold <= 85 ? 'Needs Review' : 'Weak';
+  const marginNote = threshold === null
+    ? `${result.breakEvenStatus} — no room revenue capacity or no positive contribution margin.`
+    : threshold > 100 ? `${occupancyLabel(result)} at modeled rent and expenses, even at full occupancy.`
+    : `Break-even occupancy is ${percent(threshold)}. ${threshold >= num(values.occupancy) ? 'No cushion at modeled occupancy.' : 'Modeled occupancy exceeds break-even.'}`;
   document.querySelector('#pressure-grid').innerHTML = [
     pressureCard('Anchor Fit', uiState.anchorRatings[0], `City evidence is currently interpreted as ${uiState.anchorRatings[0].toLowerCase()}; operator confirmation is required.`),
-    pressureCard('Layout Fit', result.rooms <= num(values.targetBedrooms) ? 'Strong' : 'Needs Review', `${result.rooms} likely legal rooms are modeled against a ${num(values.targetBedrooms)}-room target.`),
-    pressureCard('Parking Fit', parkingStatus, `${result.rooms} modeled rooms with ${num(values.parkingCapacity)} available parking spaces.`),
-    pressureCard('Bath Capacity', bathRatio <= 2.5 ? 'Strong' : bathRatio <= 3.5 ? 'Needs Review' : 'Weak', `${bathRatio.toFixed(1)} modeled residents per bathroom.`),
+    pressureCard('Layout Fit', !result.rooms || result.legalUnknown || result.rooms < num(values.targetBedrooms) ? 'Needs Review' : 'Strong', `${result.rooms} modeled rooms. ${roomNote}.`),
+    pressureCard('Parking Fit', !result.rooms ? 'Needs Review' : parkingStatus, `${result.rooms} modeled rooms with ${num(values.parkingCapacity)} available parking spaces.`),
+    pressureCard('Bath Capacity', !result.rooms ? 'Needs Review' : bathRatio <= 2.5 ? 'Strong' : bathRatio <= 3.5 ? 'Needs Review' : 'Weak', !result.rooms ? 'No rooms modeled.' : `${bathRatio.toFixed(1)} modeled residents per bathroom.`),
     pressureCard('Conversion Complexity', values.sharedSpaceImpact === 'Significant' ? 'Weak' : values.sharedSpaceImpact === 'Moderate' ? 'Needs Review' : 'Strong', `${values.sharedSpaceImpact} shared-space impact; this qualitative judgment does not reduce revenue mathematically.`),
-    pressureCard('Operating Burden', result.rooms >= 9 ? 'Weak' : result.rooms >= 7 ? 'Needs Review' : 'Strong', `${result.rooms} rooms require ${result.rooms >= 7 ? 'more' : 'moderate'} turnover, service, and coordination capacity.`),
-    pressureCard('Margin of Safety', marginStatus, `Break-even occupancy is ${percent(result.breakEvenOccupancy)}, ${result.breakEvenOccupancy <= 70 ? 'leaving a strong' : result.breakEvenOccupancy <= 85 ? 'leaving a limited' : 'leaving a weak'} occupancy cushion.`),
+    pressureCard('Operating Burden', !result.rooms ? 'Needs Review' : result.rooms >= 9 ? 'Weak' : result.rooms >= 7 ? 'Needs Review' : 'Strong', !result.rooms ? 'No rooms modeled.' : `${result.rooms} rooms require ${result.rooms >= 7 ? 'more' : 'moderate'} turnover, service, and coordination capacity.`),
+    pressureCard('Margin of Safety', marginStatus, marginNote),
   ].join('');
 
   const defaults = [
@@ -259,46 +296,60 @@ function render() {
     { rooms: uiState.scenarioRooms[2], rent: 1100, occupancy: 92 },
   ];
   const scenarios = defaults.map((scenario, index) => {
-    const rooms = num(document.querySelector(`[name="scenario-${index}-rooms"]`)?.value || scenario.rooms);
-    const rent = num(document.querySelector(`[name="scenario-${index}-rent"]`)?.value || scenario.rent);
+    const rooms = num(document.querySelector(`[name="scenario-${index}-rooms"]`)?.value ?? scenario.rooms);
+    const rent = num(document.querySelector(`[name="scenario-${index}-rent"]`)?.value ?? scenario.rent);
     const rate = document.querySelector(`[name="scenario-${index}-occupancy"]`);
-    const occupancy = num((rate && inputValue(rate)) || scenario.occupancy);
+    const occupancy = rate ? num(inputValue(rate)) : scenario.occupancy;
     if (index) uiState.scenarioRooms[index] = rooms;
-    return { ...scenario, label: index ? `${rooms}-Bedroom Coliving` : scenario.label, rooms, rent, occupancy, result: scenarioMetrics(values, rooms, rent, occupancy, scenario.ltr) };
+    const comparison = scenarioMetrics(values, rooms, rent, occupancy, scenario.ltr);
+    const label = index ? `${comparison.rooms}-Bedroom Coliving${comparison.legalUnknown ? ' (hypothetical)' : ''}` : scenario.label;
+    return { ...scenario, label, rooms, rent, occupancy, result: comparison };
   });
   document.querySelector('#scenario-col-1').textContent = scenarios[1].label;
   document.querySelector('#scenario-col-2').textContent = scenarios[2].label;
-  const editable = (key, suffix = '') => scenarios.map((scenario, index) => `<td><span class="table-input"><input ${suffix === '%' ? 'data-rate step="any" ' : ''}name="scenario-${index}-${key}" type="number" value="${scenario[key]}" aria-label="${scenario.label} ${key}">${suffix}</span></td>`).join('');
+  const editable = (key, suffix = '') => scenarios.map((scenario, index) => `<td><span class="table-input"><input ${suffix === '%' ? 'data-rate step="any" ' : ''}name="scenario-${index}-${key}" type="number" value="${scenario[key]}" aria-label="${index ? `Coliving alternative ${index}` : scenario.label} ${key}">${suffix}</span></td>`).join('');
   const metricRow = (label, formatter) => `<tr><th scope="row">${label}</th>${scenarios.map((scenario) => `<td>${formatter(scenario.result, scenario)}</td>`).join('')}</tr>`;
-  document.querySelector('#scenario-body').innerHTML = [
-    `<tr class="scenario-edit-row"><th scope="row">Rooms / units</th>${editable('rooms')}</tr>`,
-    `<tr class="scenario-edit-row"><th scope="row">Monthly rent</th>${editable('rent', '$')}</tr>`,
-    `<tr class="scenario-edit-row"><th scope="row">Occupancy</th>${editable('occupancy', '%')}</tr>`,
+  // Preserve the active input and caret while recalculating comparison results.
+  const table = document.querySelector('#scenario-body');
+  if (!table.rows.length) {
+    table.innerHTML = [
+      `<tr class="scenario-edit-row"><th scope="row">Requested rooms / units</th>${editable('rooms')}</tr>`,
+      `<tr class="scenario-edit-row"><th scope="row">Monthly rent</th>${editable('rent', '$')}</tr>`,
+      `<tr class="scenario-edit-row"><th scope="row">Occupancy</th>${editable('occupancy', '%')}</tr>`,
+    ].join('');
+  }
+  table.querySelectorAll('tr:not(.scenario-edit-row)').forEach(row => row.remove());
+  table.insertAdjacentHTML('beforeend', [
+    metricRow('Modeled rooms / units', (r) => r.rooms),
     metricRow('Total Cash Required', (r) => money(r.totalCashDeployed)),
     metricRow('Gross Annual Revenue', (r) => money(r.grossAnnualRevenue)),
     metricRow('Annual Operating Expenses', (r) => money(r.annualOperatingExpenses)),
     metricRow('Cash Flow Before Debt', (r) => money(r.annualCashFlowBeforeDebt)),
     metricRow('Cash Flow After Debt', (r) => money(r.annualCashFlowAfterDebt)),
-    metricRow('Return After Debt', (r) => r.financed ? percent(r.returnAfterDebt) : percent(r.returnBeforeDebt)),
-    metricRow('Break-even Rent Per Room', (r) => money(r.breakEvenRent)),
-    metricRow('Break-even Occupancy', (r) => percent(r.breakEvenOccupancy)),
-    `<tr><th scope="row">Operating Burden</th><td>Lower</td><td>Moderate</td><td>Higher</td></tr>`,
-  ].join('');
+    metricRow('Return After Debt', (r) => showReturn(r, r.financed ? r.returnAfterDebt : r.returnBeforeDebt)),
+    metricRow('Break-even Rent Per Room', rentLabel),
+    metricRow('Break-even Occupancy', occupancyLabel),
+    metricRow('Operating Burden', (r, s) => !r.rooms ? 'N/A' : s.ltr ? 'Lower' : r.rooms >= 7 ? 'Higher' : 'Moderate'),
+  ].join(''));
 
-  // Scenario controls are recreated on every render, including unrelated edits.
-  document.querySelectorAll('#scenario-body input[data-rate]').forEach(displayRate);
   const displayedReturn = result.financed ? result.returnAfterDebt : result.returnBeforeDebt;
   document.querySelector('#summary-grid').innerHTML = [
-    outputCard('Total Cash Deployed', money(result.totalCashDeployed)), outputCard('Gross Annual Revenue', money(result.grossAnnualRevenue)),
+    outputCard('Total Cash Deployed', money(result.totalCashDeployed)), outputCard('Gross Annual Revenue', money(result.grossAnnualRevenue), roomNote),
     outputCard('Annual Operating Expenses', money(result.annualOperatingExpenses)), outputCard('Annual Cash Flow Before Debt Service', money(result.annualCashFlowBeforeDebt), '', TIP.beforeDebt),
     outputCard('Annual Cash Flow After Debt Service', money(result.annualCashFlowAfterDebt), '', TIP.afterDebt), outputCard('Year 1 Cash Flow', money(result.year1CashFlow)),
     outputCard('Stabilized Annual Cash Flow', money(result.stabilizedAnnualCashFlow)), outputCard('Stabilization Month', `Month ${result.stabilizationMonth}`, '', TIP.stabilization),
-    outputCard(result.financed ? 'Return on Cash Invested After Debt Service' : 'Return on Cash Deployed Before Debt Service', percent(displayedReturn)),
-    outputCard('Break-even Rent Per Room', money(result.breakEvenRent), '', TIP.breakEvenRent), outputCard('Break-even Occupancy', percent(result.breakEvenOccupancy), '', TIP.breakEvenOccupancy),
+    outputCard(result.financed ? 'Return on Cash Invested After Debt Service' : 'Return on Cash Deployed Before Debt Service', showReturn(result, displayedReturn)),
+    outputCard('Break-even Rent Per Room', rentLabel(result), '', TIP.breakEvenRent), outputCard('Break-even Occupancy', occupancyLabel(result), '', TIP.breakEvenOccupancy),
   ].join('');
-  const band = returnBand(displayedReturn);
-  document.querySelector('#return-callout').className = `return-callout ${band.className}`;
-  document.querySelector('#return-callout').innerHTML = `<span>${band.label} return band</span><strong>${percent(displayedReturn)}</strong><small>${band.note} · ${result.financed ? 'After debt service' : 'Before debt service'}</small>`;
+  const callout = document.querySelector('#return-callout');
+  if (canShowReturn(result)) {
+    const band = returnBand(displayedReturn);
+    callout.className = `return-callout ${band.className}`;
+    callout.innerHTML = `<span>${band.label} return band</span><strong>${percent(displayedReturn)}</strong><small>${band.note} · ${result.financed ? 'After debt service' : 'Before debt service'}</small>`;
+  } else {
+    callout.className = 'return-callout';
+    callout.innerHTML = '<span>Return unavailable</span><strong>—</strong><small>Enter a positive purchase price and verify cash invested in Financing / Capital.</small>';
+  }
   updateConditionalFields(values);
 }
 
@@ -335,6 +386,7 @@ function initializeWorkspace(property, source = 'Imported', retrievedAt = null) 
   propertySource = source;
   propertyRetrievedAt = retrievedAt;
   uiState.propertyConfirmed = false;
+  uiState.stabilizationAuto = true;
   uiState.propertyEditing = source !== 'Imported';
   document.querySelector('#analyzed-address').textContent = activeProperty.address;
   renderPropertyGrid();
@@ -348,7 +400,7 @@ function initializeWorkspace(property, source = 'Imported', retrievedAt = null) 
   document.querySelector('#conversion-inputs').innerHTML = [
     field('existingBedrooms', 'Existing Bedrooms'), field('targetBedrooms', 'Target Bedrooms'), field('existingBathrooms', 'Existing Bathrooms'), field('targetBathrooms', 'Target Bathrooms'),
     field('parkingCapacity', 'Parking Capacity'), field('renovationBudget', 'Renovation Budget', 'number', '$'), field('furnitureBudget', 'Furniture / Setup Budget', 'number', '$'), field('renovationContingency', 'Renovation Contingency', 'number', '%', '', TIP.renovationContingency),
-    field('sharedSpaceImpact', 'Shared Space Impact', 'select', '', '<option>Minimal</option><option selected>Moderate</option><option>Significant</option>', TIP.sharedSpaceImpact), field('legalBedrooms', 'Likely Legal Bedrooms After Conversion'),
+    field('sharedSpaceImpact', 'Shared Space Impact', 'select', '', '<option>Minimal</option><option selected>Moderate</option><option>Significant</option>', TIP.sharedSpaceImpact), field('legalBedrooms', 'Likely Legal Bedrooms After Conversion', 'number', '', '', 'Leave blank for a hypothetical target. Enter zero to exclude all room rent. Individual mode uses the first eligible rooms.'),
   ].join('');
   document.querySelector('#revenue-inputs').innerHTML = [
     field('rentEntryMode', 'Rent Entry', 'select', '', '<option value="average">Average Monthly Rent Per Room</option><option value="individual">Enter Rooms Individually</option>'),
@@ -421,12 +473,15 @@ if (typeof document !== 'undefined') {
     }
   });
   window.addEventListener('beforeprint', () => document.querySelectorAll('input[data-rate]').forEach(displayRate));
-  document.querySelector('#calculator-workspace')?.addEventListener('focusout', event => displayRate(event.target));
+  document.querySelector('#calculator-workspace')?.addEventListener('focusout', (event) => {
+    displayRate(event.target);
+    if (event.target.name === 'stabilizationMonth' && !event.target.value) render();
+  });
   document.querySelector('#calculator-workspace')?.addEventListener('input', (event) => {
     exactRates.delete(event.target);
     if (event.target.matches('[data-room-rent]')) uiState.roomRents[num(event.target.dataset.roomRent)] = num(event.target.value);
     if (event.target.name === 'targetBedrooms') syncRoomRents(event.target.value, document.querySelector('[name="monthlyRent"]')?.value);
-    if (event.target.name === 'stabilizationMonth') uiState.stabilizationAuto = false;
+    if (event.target.name === 'stabilizationMonth') uiState.stabilizationAuto = event.target.value === '';
     if (event.target.name === 'purchasePrice' && document.querySelector('[name="purchaseMethod"]')?.value === 'financed') {
       const down = document.querySelector('[name="downPayment"]'); const loan = document.querySelector('[name="loanAmount"]');
       if (down && loan) loan.value = Math.max(0, num(event.target.value) - num(down.value));
