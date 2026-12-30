@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { calculateDeal, formatPercent, formatPropertyValue, monthlyPrincipalInterest, returnBand } from '../calculator.js';
+import { calculateDeal, displayRate, inputValue, formatPercent, formatPropertyValue, monthlyPrincipalInterest, returnBand } from '../calculator.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
@@ -16,6 +16,26 @@ const base = {
   otherAcquisitionCosts: 3500, renovationContingency: 10, renovationMonths: 3,
   leaseUpMonths: 4, stabilizationMonth: 7,
 };
+
+test('rounding reserve fields for blur and print leaves the seven-room example unchanged', () => {
+  const values = { ...base, monthlyRent: 700, occupancy: 65, ancillaryIncome: 0,
+    propertyTaxes: 2700, utilities: 6300, cleaning: 5400, houseServices: 1200,
+    management: 17, marketingAnnual: 0, purchasePrice: 20000, closingCosts: 0,
+    renovationBudget: 0, furnitureBudget: 10000, otherAcquisitionCosts: 2000,
+    maintenance: 10000 / 3185, capex: 15000 / 3185 };
+  const before = calculateDeal(values);
+  for (const [name, expected] of [['maintenance', '3.14'], ['capex', '4.71']]) {
+    const input = { value: String(values[name]), matches: s => s === 'input[data-rate]' };
+    displayRate(input);
+    displayRate(input);
+    assert.equal(input.value, expected);
+    values[name] = Number(inputValue(input));
+  }
+  assert.deepEqual(calculateDeal(values), before);
+  assert.equal(before.annualCashFlowBeforeDebt.toFixed(2), '8322.60');
+  assert.equal(formatPercent(before.returnBeforeDebt), '26.01%');
+  assert.equal(calculateDeal({ ...values, occupancy: 60 }).annualCashFlowBeforeDebt.toFixed(2), '6113.17');
+});
 
 test('page preserves route, visual shell, and clear product distinction', async () => {
   const html = await read('calculator.html');
@@ -113,5 +133,7 @@ test('property display formatting is field-aware without changing numeric values
   assert.equal(formatPropertyValue('address', '1847 Westhaven Drive, Houston, TX 77084'), '1847 Westhaven Drive, Houston, TX 77084');
   assert.equal(formatPercent(92), '92%');
   assert.equal(formatPercent(7.6), '7.6%');
+  assert.equal(formatPercent(-12.125), '-12.13%');
+  assert.equal(formatPercent(26.008125), '26.01%');
   assert.equal(calculateDeal(base).grossAnnualRevenue, 93600);
 });

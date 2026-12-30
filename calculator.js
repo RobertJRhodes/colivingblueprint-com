@@ -33,7 +33,18 @@ const uiState = {
 };
 
 const money = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Number(value) || 0);
-export const formatPercent = (value) => `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(Number(value) || 0)}%`;
+const percentNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false });
+export const formatPercent = (value) => `${percentNumber.format(Number(value) || 0)}%`;
+// Keep the exact entered rate for subsequent recalculations, including after printing.
+const exactRates = new WeakMap();
+export const inputValue = input => exactRates.get(input) ?? input.value;
+export function displayRate(input) {
+  if (!input.matches('input[data-rate]') || !input.value) return;
+  const raw = inputValue(input);
+  exactRates.set(input, raw);
+  const formatted = percentNumber.format(Number(raw));
+  if (input.value !== formatted) input.value = formatted;
+}
 const percent = formatPercent;
 const num = (value) => Number(value) || 0;
 
@@ -148,7 +159,7 @@ const TIP = {
 };
 
 const info = (text) => `<span class="info-tip" tabindex="0" aria-label="More information: ${text}">i<span role="tooltip">${text}</span></span>`;
-const field = (key, label, type = 'number', suffix = '', options = '', tip = '') => `<label class="calc-field"><span>${label}${tip ? info(tip) : ''}</span>${type === 'select' ? `<select name="${key}">${options}</select>` : `<span class="input-shell"><input name="${key}" type="${type}" value="${DEFAULTS[key]}" ${type === 'number' ? 'step="any"' : ''}>${suffix ? `<small>${suffix}</small>` : ''}</span>`}</label>`;
+const field = (key, label, type = 'number', suffix = '', options = '', tip = '') => `<label class="calc-field"><span>${label}${tip ? info(tip) : ''}</span>${type === 'select' ? `<select name="${key}">${options}</select>` : `<span class="input-shell"><input ${suffix === '%' ? 'data-rate ' : ''}name="${key}" type="${type}" value="${DEFAULTS[key]}" ${type === 'number' ? 'step="any"' : ''}>${suffix ? `<small>${suffix}</small>` : ''}</span>`}</label>`;
 const outputCard = (label, value, note = '', tip = '') => `<article class="output-card"><span>${label}${tip ? info(tip) : ''}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</article>`;
 const pressureCard = (label, status, explanation) => `<article class="pressure-card"><div><h3>${label}</h3><span class="status-badge status-${status.toLowerCase().replace(' ', '-')}">${status}</span></div><p>${explanation}</p></article>`;
 
@@ -163,7 +174,7 @@ function propertyCard(key, label, value, status = propertySource) {
 function readValues() {
   const values = { ...DEFAULTS };
   document.querySelectorAll('.calculator-workspace [name]').forEach((input) => {
-    values[input.name] = input.type === 'number' ? num(input.value) : input.value;
+    values[input.name] = input.type === 'number' ? num(inputValue(input)) : input.value;
   });
   values.roomRents = values.rentEntryMode === 'individual' ? uiState.roomRents.slice(0, Math.max(0, num(values.targetBedrooms))) : null;
   values.legalBedrooms = Math.min(num(values.legalBedrooms), num(values.targetBedrooms));
@@ -250,13 +261,14 @@ function render() {
   const scenarios = defaults.map((scenario, index) => {
     const rooms = num(document.querySelector(`[name="scenario-${index}-rooms"]`)?.value || scenario.rooms);
     const rent = num(document.querySelector(`[name="scenario-${index}-rent"]`)?.value || scenario.rent);
-    const occupancy = num(document.querySelector(`[name="scenario-${index}-occupancy"]`)?.value || scenario.occupancy);
+    const rate = document.querySelector(`[name="scenario-${index}-occupancy"]`);
+    const occupancy = num((rate && inputValue(rate)) || scenario.occupancy);
     if (index) uiState.scenarioRooms[index] = rooms;
     return { ...scenario, label: index ? `${rooms}-Bedroom Coliving` : scenario.label, rooms, rent, occupancy, result: scenarioMetrics(values, rooms, rent, occupancy, scenario.ltr) };
   });
   document.querySelector('#scenario-col-1').textContent = scenarios[1].label;
   document.querySelector('#scenario-col-2').textContent = scenarios[2].label;
-  const editable = (key, suffix = '') => scenarios.map((scenario, index) => `<td><span class="table-input"><input name="scenario-${index}-${key}" type="number" value="${scenario[key]}" aria-label="${scenario.label} ${key}">${suffix}</span></td>`).join('');
+  const editable = (key, suffix = '') => scenarios.map((scenario, index) => `<td><span class="table-input"><input ${suffix === '%' ? 'data-rate step="any" ' : ''}name="scenario-${index}-${key}" type="number" value="${scenario[key]}" aria-label="${scenario.label} ${key}">${suffix}</span></td>`).join('');
   const metricRow = (label, formatter) => `<tr><th scope="row">${label}</th>${scenarios.map((scenario) => `<td>${formatter(scenario.result, scenario)}</td>`).join('')}</tr>`;
   document.querySelector('#scenario-body').innerHTML = [
     `<tr class="scenario-edit-row"><th scope="row">Rooms / units</th>${editable('rooms')}</tr>`,
@@ -273,6 +285,8 @@ function render() {
     `<tr><th scope="row">Operating Burden</th><td>Lower</td><td>Moderate</td><td>Higher</td></tr>`,
   ].join('');
 
+  // Scenario controls are recreated on every render, including unrelated edits.
+  document.querySelectorAll('#scenario-body input[data-rate]').forEach(displayRate);
   const displayedReturn = result.financed ? result.returnAfterDebt : result.returnBeforeDebt;
   document.querySelector('#summary-grid').innerHTML = [
     outputCard('Total Cash Deployed', money(result.totalCashDeployed)), outputCard('Gross Annual Revenue', money(result.grossAnnualRevenue)),
@@ -406,7 +420,10 @@ if (typeof document !== 'undefined') {
       button.textContent = 'Analyze Property';
     }
   });
+  window.addEventListener('beforeprint', () => document.querySelectorAll('input[data-rate]').forEach(displayRate));
+  document.querySelector('#calculator-workspace')?.addEventListener('focusout', event => displayRate(event.target));
   document.querySelector('#calculator-workspace')?.addEventListener('input', (event) => {
+    exactRates.delete(event.target);
     if (event.target.matches('[data-room-rent]')) uiState.roomRents[num(event.target.dataset.roomRent)] = num(event.target.value);
     if (event.target.name === 'targetBedrooms') syncRoomRents(event.target.value, document.querySelector('[name="monthlyRent"]')?.value);
     if (event.target.name === 'stabilizationMonth') uiState.stabilizationAuto = false;
