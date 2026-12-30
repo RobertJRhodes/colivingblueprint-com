@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { calculateDeal, formatPercent, formatPropertyValue, monthlyPrincipalInterest, returnBand } from '../calculator.js';
+import { calculateDeal, formatPercent, formatPropertyValue, monthlyPrincipalInterest, returnBand, scenarioMetrics } from '../calculator.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFile(path.join(root, file), 'utf8');
@@ -16,6 +16,75 @@ const base = {
   otherAcquisitionCosts: 3500, renovationContingency: 10, renovationMonths: 3,
   leaseUpMonths: 4, stabilizationMonth: 7,
 };
+
+const single = { legalBedrooms: 1, targetBedrooms: 1, monthlyRent: 1000, occupancy: 100 };
+
+test('renovation consumes all Year 1 revenue even with early stabilization', () => {
+  assert.equal(calculateDeal({ ...single, renovationMonths: 12, stabilizationMonth: 12 }).year1CashFlow, 0);
+  for (const [renovationMonths, stabilizationMonth, expected] of [
+    [0, 1, 12000], [3, 7, 7500], [3, 1, 9000], [11, 2, 1000],
+    [11, 15, 500], [12, 16, 0], [15, 19, 0], [2, 14, 5000],
+  ]) {
+    const r = calculateDeal({ ...single, renovationMonths, stabilizationMonth, leaseUpMonths: 4 });
+    assert.equal(r.year1CashFlow, expected);
+    assert.equal(r.stabilizationMonth, Math.max(renovationMonths + 1, stabilizationMonth));
+  }
+  const financed = { ...single, propertyTaxes: 1200, purchaseMethod: 'financed', piOverrideEnabled: 'yes', monthlyPIOverride: 200 };
+  assert.equal(calculateDeal({ ...financed, renovationMonths: 12 }).year1CashFlow, -2400);
+  assert.equal(calculateDeal({ ...financed, renovationMonths: 3, leaseUpMonths: 4 }).year1CashFlow, 7500 - 900 - 2400);
+});
+
+test('operating break-even exceeds capacity when full occupancy still loses money', () => {
+  const loss = calculateDeal({ ...single, propertyTaxes: 15000 });
+  assert.equal(loss.annualCashFlowBeforeDebt, -3000);
+  assert.equal(loss.breakEvenOccupancy, 125);
+  assert.equal(loss.breakEvenStatus, 'Infeasible');
+  for (const [cost, expected] of [[0, 0], [6000, 50], [12000, 100]]) {
+    const r = calculateDeal({ ...single, propertyTaxes: cost, purchaseMethod: 'financed', piOverrideEnabled: 'yes', monthlyPIOverride: 500 });
+    assert.equal(r.breakEvenOccupancy, expected);
+    assert.equal(r.breakEvenStatus, 'Feasible');
+  }
+  const variable = { ...single, management: 10, marketingMode: 'percent', marketingPercent: 10, ancillaryIncome: 100 };
+  assert.equal(calculateDeal({ ...variable, insurance: 5760 }).breakEvenOccupancy, 50);
+  assert.equal(calculateDeal({ ...variable, insurance: 960 }).breakEvenOccupancy, 0);
+  assert.equal(calculateDeal({ ...single, management: 99.5, insurance: 60 }).breakEvenStatus, 'Feasible');
+});
+
+test('undefined and unattainable thresholds stay distinct from zero', () => {
+  for (const inputs of [{ monthlyRent: 0 }, { management: 100 }, { management: 105 }]) {
+    const r = calculateDeal({ ...single, ...inputs, insurance: 100 });
+    assert.equal(r.breakEvenOccupancy, null);
+    assert.equal(r.breakEvenStatus, 'Unattainable');
+    assert.equal(calculateDeal({ ...single, ...inputs }).breakEvenStatus, 'Undefined');
+  }
+  assert.equal(calculateDeal({ ...single, management: 100, insurance: 100 }).breakEvenRent, null);
+  assert.equal(calculateDeal({ ...single, monthlyRent: 0, insurance: 1200 }).breakEvenRent, 100);
+});
+
+for (const roomRents of [null, Array(7).fill(1000)]) {
+  test(`legal cap and unknown count in ${roomRents ? 'individual' : 'average'} mode`, () => {
+    for (const legalBedrooms of [0, '0', 3, 7, 9, '', null, undefined, 'unknown']) {
+      const r = calculateDeal({ ...single, targetBedrooms: 7, legalBedrooms, roomRents });
+      const unknown = ['', null, undefined, 'unknown'].includes(legalBedrooms);
+      const rooms = unknown ? 7 : Math.min(7, Number(legalBedrooms));
+      assert.equal(r.rooms, rooms);
+      assert.equal(r.scheduledMonthlyRoomRent, rooms * 1000);
+      assert.equal(r.effectiveRevenue, rooms * 12000);
+      assert.equal(r.legalUnknown, unknown);
+    }
+  });
+}
+
+test('coliving alternatives respect both limits and calculate their own before-debt threshold', () => {
+  const model = { ...single, targetBedrooms: 7, insurance: 15000 };
+  const alternative = scenarioMetrics(model, 5, 1000, 100);
+  assert.equal(alternative.breakEvenOccupancy, 125);
+  assert.equal(alternative.annualCashFlowBeforeDebt, -3000);
+  assert.equal(scenarioMetrics({ ...model, legalBedrooms: 0 }, 5, 1000, 100).scheduledMonthlyRoomRent, 0);
+  assert.equal(scenarioMetrics({ ...model, legalBedrooms: '' }, 5, 1000, 100).legalUnknown, true);
+  assert.equal(scenarioMetrics({ ...model, legalBedrooms: 10 }, 9, 1000, 100).rooms, 7);
+  assert.equal(scenarioMetrics({ ...model, legalBedrooms: 0 }, 1, 2900, 95, true).rooms, 1);
+});
 
 test('page preserves route, visual shell, and clear product distinction', async () => {
   const html = await read('calculator.html');
@@ -86,7 +155,7 @@ test('occupancy, marketing mode, and timeline flow through calculations', () => 
 test('transparent rules, dynamic scenarios, tooltips, and editable evidence exist', async () => {
   const script = await read('calculator.js');
   for (const phrase of ['Shared Space Impact', 'does not reduce revenue mathematically', 'residents per bathroom', 'Break-even occupancy is', 'data-anchor-rating', 'Why it matters', 'User Confirmed', 'Enter Rooms Individually']) assert.match(script, new RegExp(phrase));
-  assert.match(script, /`\$\{rooms\}-Bedroom Coliving`/);
+  assert.match(script, /`\$\{comparison\.rooms\}-Bedroom Coliving/);
   for (const key of ['renovationContingency', 'sharedSpaceImpact', 'occupancy', 'vacancyGap', 'averageStay', 'effectiveRevenue', 'management', 'maintenance', 'capex', 'breakEvenRent', 'breakEvenOccupancy', 'beforeDebt', 'afterDebt', 'stabilization']) assert.match(script, new RegExp(`${key}:`));
 });
 
